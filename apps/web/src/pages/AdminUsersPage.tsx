@@ -7,6 +7,10 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { StatusBadge } from "../components/StatusBadge";
 import api from "../lib/api";
 import { apiErrorMessage } from "../lib/errors";
+import { toast } from "../lib/toast";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { StudentsIcon } from "../components/SectionIcons";
 
 export function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserDto[]>([]);
@@ -16,7 +20,7 @@ export function AdminUsersPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  
   const [drafts, setDrafts] = useState<Record<string, AssignableRole>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -42,11 +46,11 @@ export function AdminUsersPage() {
   async function saveRole(user: AdminUserDto) {
     const nextRole = drafts[user.id];
     if (!nextRole || nextRole === user.role || saving) return;
-    setSaving(user.id); setError(""); setSuccess("");
+    setSaving(user.id); setError("");
     try {
       await api.patch<AdminUserDto>(`/admin/users/${user.id}/role`, { role: nextRole });
       const roleName = nextRole === "ADMINISTRATOR" ? "an Administrator" : nextRole === "ORGANIZER" ? "an Organizer" : "a Student";
-      setSuccess(`${user.profile?.displayName || user.email} is now ${roleName}.`);
+      toast.success(`${user.profile?.displayName || user.email} is now ${roleName}.`);
       setReloadKey((key) => key + 1);
     } catch (err) { setError(apiErrorMessage(err, "Could not update the role.")); }
     finally { setSaving(null); }
@@ -55,10 +59,10 @@ export function AdminUsersPage() {
   async function changeStatus() {
     if (!statusTarget || statusBusy) return;
     const { user, status } = statusTarget;
-    setStatusBusy(true); setStatusError(""); setError(""); setSuccess("");
+    setStatusBusy(true); setStatusError(""); setError("");
     try {
       await api.patch<AdminUserDto>(`/admin/users/${user.id}/status`, { status, ...(status === "SUSPENDED" && suspendReason.trim() ? { reason: suspendReason.trim() } : {}) });
-      setSuccess(`${user.profile?.displayName || user.email} ${status === "SUSPENDED" ? "has been suspended" : "has been reactivated"}.`);
+      toast.success(`${user.profile?.displayName || user.email} ${status === "SUSPENDED" ? "has been suspended" : "has been reactivated"}.`);
       setStatusTarget(null);
       setReloadKey((key) => key + 1);
     } catch (err) { setStatusError(apiErrorMessage(err, "Could not update the account.")); }
@@ -76,10 +80,10 @@ export function AdminUsersPage() {
           <div><label htmlFor="admin-search" className="field-label">Name or email</label><input id="admin-search" type="search" maxLength={100} className="field-input" value={search} placeholder="Find a student..." onChange={(e) => { setSearch(e.target.value); setPage(1); setLoading(true); }} /></div>
           <div><label htmlFor="admin-role-filter" className="field-label">Role</label><select id="admin-role-filter" className="field-input" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); setLoading(true); }}><option value="">All roles</option><option value="STUDENT">Students</option><option value="ORGANIZER">Organizers</option><option value="ADMINISTRATOR">Administrators</option></select></div>
         </section>
-        {success && <div role="status" className="alert-success mt-6">{success}</div>}
+        
         {error && <div role="alert" className="alert-error mt-6">{error}<button className="btn-secondary ml-3" onClick={() => setReloadKey((key) => key + 1)}>Refresh users</button></div>}
-        {loading && <p role="status" className="mt-8 text-sm text-muted">Loading users...</p>}
-        {!loading && !error && users.length === 0 && <p className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center text-muted">No users match this search.</p>}
+        {loading && <ListSkeleton label="Loading users..." count={5} />}
+        {!loading && !error && users.length === 0 && <EmptyState icon={StudentsIcon} title="No users found" message="No users match this search." />}
         {!loading && <ul aria-label="Users" className="mt-6 space-y-3">{users.map((user) => (
           <li key={user.id} className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 shadow-sm lg:flex-row lg:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-3"><Avatar name={user.profile?.displayName || user.email} src={user.profile?.avatarUrl} /><div className="min-w-0"><h2 className="break-words font-semibold text-ink">{user.profile?.displayName || "Student"}</h2><p className="break-all text-sm text-ink-soft">{user.email}</p><div className="mt-2 flex flex-wrap gap-2"><StatusBadge tone={user.role === "ORGANIZER" ? "brand" : "neutral"}>{user.role === "ADMINISTRATOR" ? "Administrator" : user.role === "ORGANIZER" ? "Organizer" : "Student"}</StatusBadge><StatusBadge tone={user.status === "ACTIVE" && user.emailVerifiedAt ? "success" : user.status === "SUSPENDED" ? "danger" : "neutral"}>{user.status === "ACTIVE" && user.emailVerifiedAt ? "Verified" : user.status === "SUSPENDED" ? "Suspended" : "Unverified"}</StatusBadge></div>{user.status === "SUSPENDED" && <p className="mt-2 break-words text-xs text-muted">{user.suspendedAt ? <>Suspended <time dateTime={user.suspendedAt}>{new Date(user.suspendedAt).toLocaleDateString()}</time></> : "Suspended"}{user.suspendedReason ? ` — ${user.suspendedReason}` : ""}</p>}</div></div>

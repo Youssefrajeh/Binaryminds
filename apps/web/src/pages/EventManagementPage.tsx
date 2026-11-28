@@ -4,10 +4,14 @@ import { Nav } from "../components/Nav";
 import { EventCard } from "../components/EventCard";
 import { listManagedEvents, type CampusEvent } from "../services/eventService";
 import { apiErrorMessage } from "../lib/errors";
+import { useFlashToast } from "../lib/useFlashToast";
+import { ListingGridSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { EventsIcon } from "../components/SectionIcons";
 
 export function EventManagementPage() {
   const location = useLocation();
-  const flash = (location.state as { flash?: string } | null)?.flash;
+  useFlashToast((location.state as { flash?: string } | null)?.flash);
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -36,10 +40,10 @@ export function EventManagementPage() {
           <Link to="/events/new" className="btn-primary shrink-0">+ Create event</Link>
         </div>
         <p className="mt-3 text-xs text-muted">Dates and times are shown in your local timezone.</p>
-        {flash && <div role="status" className="alert-success mt-6">{flash}</div>}
-        {loading && <p role="status" className="mt-8 text-sm text-muted">Loading your events...</p>}
+        
+        {loading && <ListingGridSkeleton label="Loading your events..." />}
         {error && <div role="alert" className="alert-error mt-6">{error}<button className="btn-secondary ml-3" onClick={() => setReloadKey((key) => key + 1)}>Try again</button></div>}
-        {!loading && !error && events.length === 0 && <div className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center"><h2 className="font-semibold text-ink">No events on this page</h2><p className="mt-2 text-sm text-ink-soft">Create your first campus event using the button above.</p></div>}
+        {!loading && !error && events.length === 0 && <EmptyState icon={EventsIcon} title="No events on this page" message="Create your first campus event and it will show up here." actions={<Link to="/events/new" className="btn-primary px-5">Create an event</Link>} />}
         {!loading && !error && <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{events.map((event) => <EventCard key={event.id} event={event} management />)}</ul>}
         <div className="mt-8 flex justify-between gap-3">
           <button className="btn-secondary" disabled={loading || page === 1} onClick={() => setPage((value) => value - 1)}>Previous</button>

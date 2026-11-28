@@ -7,6 +7,10 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SharedFileLink } from "../components/SharedFileLink";
 import { apiErrorMessage } from "../lib/errors";
 import api from "../lib/api";
+import { toast } from "../lib/toast";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { TermsIcon } from "../components/SectionIcons";
 
 const reasons = new Map<string, string>(REPORT_REASONS.map((reason) => [reason.value, reason.label]));
 function typeName(type: string) { return REPORT_TARGET_LABELS[type as ReportTarget] || type; }
@@ -27,7 +31,7 @@ export function AdminReportsPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  
   const [reload, setReload] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ report: AdminReportDto; action: ReportAction } | null>(null);
@@ -56,7 +60,7 @@ export function AdminReportsPage() {
     setBusy(true); setActionError("");
     try {
       await api.post(`/admin/reports/${decision.report.id}/actions`, { action: decision.action, ...(note.trim() ? { note: note.trim() } : {}) });
-      setSuccess(decision.action === "REMOVE_CONTENT" ? "Content removed and report resolved." : decision.action === "DISMISS" ? "Report dismissed." : "Report resolved.");
+      toast.success(decision.action === "REMOVE_CONTENT" ? "Content removed and report resolved." : decision.action === "DISMISS" ? "Report dismissed." : "Report resolved.");
       setDecision(null); setReload((value) => value + 1);
     } catch (err) { setActionError(apiErrorMessage(err, "Could not update the report. Refresh and try again.")); }
     finally { setBusy(false); }
@@ -73,10 +77,10 @@ export function AdminReportsPage() {
           <div><label htmlFor="report-status" className="field-label">Status</label><select id="report-status" value={status} className="field-input" onChange={(e) => { setStatus(e.target.value); setPage(1); setExpanded(null); }}><option value="OPEN">Open</option><option value="REMOVED">Content removed</option><option value="DISMISSED">Dismissed</option><option value="RESOLVED">Resolved, content kept</option><option value="ALL">All statuses</option></select></div>
           <div><label htmlFor="report-type" className="field-label">Content type</label><select id="report-type" value={type} className="field-input" onChange={(e) => { setType(e.target.value); setPage(1); setExpanded(null); }}><option value="">All types</option>{Object.entries(REPORT_TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
         </section>
-        {success && <p role="status" className="alert-success mt-6">{success}</p>}
+        
         {error && <div role="alert" className="alert-error mt-6">{error}<button type="button" onClick={() => setReload((value) => value + 1)} className="btn-secondary ml-3">Try again</button></div>}
-        {loading && <p role="status" className="mt-8 text-muted">Loading reports...</p>}
-        {!loading && !error && reports.length === 0 && <p className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center text-muted">No reports match these filters.</p>}
+        {loading && <ListSkeleton label="Loading reports..." />}
+        {!loading && !error && reports.length === 0 && <EmptyState icon={TermsIcon} title="All clear" message="No reports match these filters." />}
         {!loading && !error && <ul aria-label="Reports" className="mt-6 space-y-4">{reports.map((report) => (
           <li key={report.id} className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{typeName(report.targetType)}</p><h2 className="mt-1 break-words text-lg font-semibold text-ink">{report.snapshot?.title || "Reported content"}</h2></div><StatusBadge tone={states[report.status].tone}>{states[report.status].label}</StatusBadge></div>

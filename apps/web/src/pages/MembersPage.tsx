@@ -6,6 +6,8 @@ import { Avatar } from "../components/Avatar";
 import { MessageButton } from "../components/MessageButton";
 import { apiErrorMessage } from "../lib/errors";
 import api from "../lib/api";
+import { EmptyState } from "../components/EmptyState";
+import { StudentsIcon } from "../components/SectionIcons";
 
 const emptyFilters = { q: "", program: "", course: "", interest: "" };
 
@@ -85,7 +87,7 @@ export function MembersPage() {
           <span>{current.error}</span>
           <button type="button" className="btn-secondary" onClick={() => setRetry((value) => value + 1)}>Try again</button>
         </div>}
-        {current && !current.error && current.results.length === 0 && <p role="status" className="mt-6 text-sm text-ink-soft">No students found. Try different filters.</p>}
+        {current && !current.error && current.results.length === 0 && <div role="status"><EmptyState className="mt-6" icon={StudentsIcon} title="No matches" message="No students found. Try different filters." /></div>}
         {current && current.results.length > 0 && <ul className="mt-6 space-y-3" aria-label="Search results">
           {current.results.map((member) => <li key={member.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:flex-row sm:items-center">
             <Link to={`/u/${member.id}`} className="flex min-w-0 items-start gap-3 hover:opacity-90">

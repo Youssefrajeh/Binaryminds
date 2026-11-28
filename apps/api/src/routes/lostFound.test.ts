@@ -146,6 +146,16 @@ describe("GET /api/lost-found", () => {
     expect(prisma.lostFoundPost.findMany.mock.calls[0][0].where).toEqual({ ...where, AND: [visible] });
   });
 
+  it("limits the board to the signed-in student's own reports with mine=true", async () => {
+    expect((await request(app).get("/api/lost-found?mine=true").set("Authorization", auth)).status).toBe(200);
+    expect(prisma.lostFoundPost.findMany.mock.calls[0][0].where).toEqual({ authorId: "alice", AND: [visible] });
+  });
+
+  it("ignores mine=false", async () => {
+    await request(app).get("/api/lost-found?mine=false").set("Authorization", auth);
+    expect(prisma.lostFoundPost.findMany.mock.calls[0][0].where).toEqual({ AND: [visible] });
+  });
+
   it("keeps legacy uncategorized reports in Other when also searching", async () => {
     await request(app).get("/api/lost-found?category=OTHER&search=wallet").set("Authorization", auth);
     const where = prisma.lostFoundPost.findMany.mock.calls[0][0].where;
@@ -175,7 +185,7 @@ describe("GET /api/lost-found", () => {
     { category: "INVALID" }, { kind: "INVALID" }, { from: "2026-02-30" },
     { to: "yesterday" }, { from: "2026-10-02", to: "2026-10-01" },
     { page: "0" }, { page: "1.5" }, { page: "10001" }, { limit: "51" },
-    { location: "x".repeat(121) }, { search: "x".repeat(101) }, { category: ["KEYS", "BAGS"] },
+    { location: "x".repeat(121) }, { search: "x".repeat(101) }, { category: ["KEYS", "BAGS"] }, { mine: "yes" },
   ])("rejects malformed filters: %j", async (query) => {
     const response = await request(app).get("/api/lost-found").set("Authorization", auth).query(query);
     expect(response.status).toBe(400);

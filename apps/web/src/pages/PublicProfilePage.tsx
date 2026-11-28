@@ -7,6 +7,7 @@ import { MessageButton } from "../components/MessageButton";
 import { useAuth } from "../context/AuthContext";
 import api from "../lib/api";
 import { NotFoundState } from "../components/NotFoundState";
+import { ProfileSkeleton } from "../components/Skeletons";
 
 export function PublicProfilePage() {
   const { userId } = useParams();
@@ -40,7 +41,7 @@ export function PublicProfilePage() {
       <Nav />
       <main id="main" className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
         {loading ? (
-          <p className="py-8 text-center text-sm text-muted">Loading profile…</p>
+          <ProfileSkeleton className="" />
         ) : error || !profile ? (
           <NotFoundState title="Student not found" message={error || "This student could not be found."} backTo="/members" backLabel="Find students" />
         ) : (

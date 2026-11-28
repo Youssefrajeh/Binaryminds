@@ -47,6 +47,8 @@ export interface LostFoundFilters {
   /** Inclusive campus calendar date bounds (YYYY-MM-DD). */
   from?: string;
   to?: string;
+  /** Only the signed-in student's own reports */
+  mine?: boolean;
   page?: number;
 }
 

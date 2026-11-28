@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { LostFoundPage } from "./LostFoundPage";
 import { CreateLostFoundPage } from "./CreateLostFoundPage";
 
@@ -73,6 +73,22 @@ describe("LostFoundPage", () => {
     expect(await screen.findByText("Resolved")).toBeTruthy();
     expect(patch).toHaveBeenCalledWith("/lost-found/p1/resolve");
     expect(screen.queryByRole("button", { name: "Mark as Resolved" })).toBeNull();
+  });
+
+  it("restores filters from the URL", async () => {
+    mockPosts([]);
+    render(<MemoryRouter initialEntries={["/lost-found?kind=FOUND&search=keys"]}><LostFoundPage /></MemoryRouter>);
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/lost-found", { params: { search: "keys", kind: "FOUND" } }));
+    expect(await screen.findByText("No posts match your filters")).toBeTruthy();
+  });
+
+  it("shows only my own posts with the My posts filter, kept in the URL", async () => {
+    mockPosts([]);
+    renderList();
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    fireEvent.click(screen.getByLabelText("My posts"));
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith("/lost-found", { params: { mine: "true" } }));
+    expect(await screen.findByText("No posts match your filters")).toBeTruthy();
   });
 
   it("sends filters to the API as query params", async () => {
@@ -194,6 +210,42 @@ describe("CreateLostFoundPage", () => {
   function renderForm() {
     render(<MemoryRouter><CreateLostFoundPage /></MemoryRouter>);
   }
+
+  it("asks before leaving through an in-app link with unsaved text", async () => {
+    render(
+      <MemoryRouter initialEntries={["/lost-found/new"]}>
+        <Routes>
+          <Route path="/lost-found/new" element={<CreateLostFoundPage />} />
+          <Route path="/lost-found" element={<p>Board page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "Wallet" } });
+    fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
+    expect(await screen.findByText("Leave this page?")).toBeTruthy();
+    expect(screen.queryByText("Board page")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByText("Leave this page?")).toBeNull();
+    expect((screen.getByLabelText("Title *") as HTMLInputElement).value).toBe("Wallet");
+
+    fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Leave page" }));
+    expect(await screen.findByText("Board page")).toBeTruthy();
+  });
+
+  it("leaves without asking when nothing was typed", async () => {
+    render(
+      <MemoryRouter initialEntries={["/lost-found/new"]}>
+        <Routes>
+          <Route path="/lost-found/new" element={<CreateLostFoundPage />} />
+          <Route path="/lost-found" element={<p>Board page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
+    expect(await screen.findByText("Board page")).toBeTruthy();
+  });
 
   it("shows field errors and does not submit an empty form", async () => {
     renderForm();

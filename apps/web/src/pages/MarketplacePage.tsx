@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContentRemoval } from "../lib/useContentRemoval";
+import { useUrlParam } from "../lib/useUrlParam";
 import { Link } from "react-router";
 import { Nav } from "../components/Nav";
 import { ListingGridSkeleton } from "../components/Skeletons";
 import api from "../lib/api";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
+import { EmptyState } from "../components/EmptyState";
+import { MarketplaceIcon } from "../components/SectionIcons";
 import {
   getCachedFirstPage,
   setCachedFirstPage,
@@ -16,14 +19,17 @@ import {
 export function MarketplacePage() {
   const { user } = useAuth();
   const [listings, setListings] = useState<Listing[]>([]);
-  const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  // Filters live in the URL so Back from a listing (or a shared link) keeps them
+  const [search, setSearch] = useUrlParam("search");
+  const [categoryId, setCategoryId] = useUrlParam("category");
   const [categories, setCategories] = useState<Category[]>([]);
-  const [condition, setCondition] = useState("");
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
+  const [condition, setCondition] = useUrlParam("condition");
+  const [minPrice, setMinPrice] = useUrlParam("min");
+  const [maxPrice, setMaxPrice] = useUrlParam("max");
   const [page, setPage] = useState(1);
-  const [mine, setMine] = useState(false);
+  const [mineParam, setMineParam] = useUrlParam("mine");
+  const mine = mineParam === "true";
+  const setMine = (value: boolean) => setMineParam(value ? "true" : "");
   const [hasMore, setHasMore] = useState(false);
   const [fetching, setLoading] = useState(() => getCachedFirstPage() === null);
   const [loadError, setError] = useState("");
@@ -232,20 +238,12 @@ export function MarketplacePage() {
           : <p role="status" className="mt-8 text-sm text-ink-soft">Updating listings...</p>)}
 
         {!loading && !error && listings.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-            <h2 className="text-lg font-semibold text-ink">No listings found</h2>
-
-            <p className="mt-2 text-sm text-ink-soft">
-              Try changing your search or filters, or post something yourself.
-            </p>
-
-            <Link
-              to="/marketplace/new"
-              className="btn-primary mt-5 inline-flex px-5"
-            >
-              Post a Listing
-            </Link>
-          </div>
+          <EmptyState
+            icon={MarketplaceIcon}
+            title="No listings found"
+            message="Try changing your search or filters, or post something yourself."
+            actions={<Link to="/marketplace/new" className="btn-primary px-5">Post a Listing</Link>}
+          />
         )}
 
         {!error && listings.length > 0 && (

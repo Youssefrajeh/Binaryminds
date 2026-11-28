@@ -5,6 +5,12 @@ import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage, isNotFound } from "../lib/errors";
 import { NotFoundState } from "../components/NotFoundState";
 import { fileToDataUrl, photoError } from "../lib/image";
+import { FormSkeleton } from "../components/Skeletons";
+import { FieldError } from "../components/FieldError";
+import { CharCount, DraftHint, DraftNotice, PreviewPanel } from "../components/FormExtras";
+import { errorProps, type Errors } from "../lib/fieldErrors";
+import { useDraft } from "../lib/useDraft";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
 import {
   createListing,
   getCategories,
@@ -14,9 +20,42 @@ import {
 } from "../services/listingService";
 
 const MAX_PHOTOS = 5;
+const TITLE_MAX = 100;
+const DESCRIPTION_MAX = 2000;
+
+const CONDITIONS = [
+  { value: "NEW", label: "New" },
+  { value: "LIKE_NEW", label: "Like new" },
+  { value: "GOOD", label: "Good" },
+  { value: "FAIR", label: "Fair" },
+  { value: "POOR", label: "Poor" },
+];
 
 /** A photo already on the listing (url) or one picked in this form (file) */
 type Photo = { preview: string; url?: string; file?: File };
+
+type Field = "title" | "description" | "price" | "categoryId" | "condition" | "photos";
+
+const emptyForm = { title: "", description: "", price: "", categoryId: "", condition: "" };
+type Form = typeof emptyForm;
+
+function validate(form: Form, photoCount: number): Errors<Field> {
+  const errors: Errors<Field> = {};
+  if (!form.title.trim()) errors.title = "Give your listing a title.";
+  else if (form.title.trim().length < 3) errors.title = "Use at least 3 characters.";
+  if (!form.description.trim()) errors.description = "Tell buyers about the item.";
+  if (form.price.trim() === "") errors.price = "Enter a price (use 0 to give it away).";
+  else {
+    const cents = Math.round(Number(form.price) * 100);
+    if (!Number.isFinite(Number(form.price)) || cents < 0 || !Number.isSafeInteger(cents)) errors.price = "Enter a valid price, like 25 or 12.50.";
+  }
+  if (!form.categoryId) errors.categoryId = "Pick a category.";
+  if (!form.condition) errors.condition = "Pick the item's condition.";
+  if (photoCount === 0) errors.photos = "Add at least one photo.";
+  return errors;
+}
+
+const isEmptyForm = (form: Form) => Object.values(form).every((value) => !value.trim());
 
 /** Create and edit share this form; /marketplace/:id/edit loads the listing first */
 export function CreateListingPage() {
@@ -32,16 +71,29 @@ export function CreateListingPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [condition, setCondition] = useState("");
-
+  const [form, setForm] = useState<Form>(emptyForm);
+  const [initial, setInitial] = useState<Form>(emptyForm);
   const [photos, setPhotos] = useState<Photo[]>([]);
-
+  const [photoProblem, setPhotoError] = useState("");
+  // Errors show for a field once the student has left it, or after Submit
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState("");
+
+  // Drafts only for new listings; edits start from the saved listing
+  const draft = useDraft(isEdit || !user ? null : `listing:${user.id}`, form, setForm, isEmptyForm);
+  const dirty = !submitting && (JSON.stringify(form) !== JSON.stringify(initial) || photos.some((photo) => photo.file));
+  const leaveGuard = useUnsavedChanges(dirty, isEdit ? undefined : "Your text is kept as a draft on this device, but any photos you added will be lost.");
+
+  const allErrors = validate(form, photos.length);
+  if (photoProblem) allErrors.photos = photoProblem;
+  const shown: Errors<Field> = {};
+  for (const key of Object.keys(allErrors) as Field[]) {
+    if (submitted || touched[key]) shown[key] = allErrors[key];
+  }
+  const blur = (field: Field) => () => setTouched((current) => ({ ...current, [field]: true }));
+  const set = (field: keyof Form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm((current) => ({ ...current, [field]: e.target.value }));
 
   // Object URLs for picked files must be released when they go away
   const photosRef = useRef(photos);
@@ -81,11 +133,15 @@ export function CreateListingPage() {
           setLoadError("You can only edit your own listings.");
           return;
         }
-        setTitle(listing.title);
-        setDescription(listing.description);
-        setPrice((listing.priceCents / 100).toFixed(2));
-        setCategoryId(listing.category.id);
-        setCondition(listing.condition);
+        const loaded = {
+          title: listing.title,
+          description: listing.description,
+          price: (listing.priceCents / 100).toFixed(2),
+          categoryId: listing.category.id,
+          condition: listing.condition,
+        };
+        setForm(loaded);
+        setInitial(loaded);
         setPhotos(listing.images.map((image) => ({ preview: image.url, url: image.url })));
       } catch (err) {
         if (isNotFound(err)) setNotFound(true);
@@ -101,23 +157,20 @@ export function CreateListingPage() {
   function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-
-    if (files.length === 0) {
-      return;
-    }
+    setTouched((current) => ({ ...current, photos: true }));
+    if (files.length === 0) return;
 
     const problem = files.map(photoError).find(Boolean);
     if (problem) {
-      setError(problem);
+      setPhotoError(problem);
       return;
     }
-
     if (photos.length + files.length > MAX_PHOTOS) {
-      setError("You can upload a maximum of 5 photos.");
+      setPhotoError(`You can upload a maximum of ${MAX_PHOTOS} photos.`);
       return;
     }
 
-    setError("");
+    setPhotoError("");
     setPhotos((current) => [
       ...current,
       ...files.map((file) => ({ file, preview: URL.createObjectURL(file) })),
@@ -127,45 +180,23 @@ export function CreateListingPage() {
   function removePhoto(index: number) {
     const photo = photos[index];
     if (photo.file) URL.revokeObjectURL(photo.preview);
+    setPhotoError("");
     setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-
     setError("");
-    setSuccess("");
+    setSubmitted(true);
 
-    // Validate form
-    if (!title.trim() || !description.trim()) {
-      setError("Title and description are required.");
-      return;
-    }
-
-    if (!categoryId || !condition) {
-      setError("Please select a category and condition.");
-      return;
-    }
-
-    if (price.trim() === "" || !Number.isFinite(Number(price))) {
-      setError("Please enter a valid price.");
-      return;
-    }
-
-    const priceCents = Math.round(Number(price) * 100);
-
-    if (priceCents < 0 || !Number.isSafeInteger(priceCents)) {
-      setError("Please enter a valid price.");
-      return;
-    }
-
-    if (photos.length === 0) {
-      setError("Please add at least one photo.");
+    if (Object.keys(allErrors).length > 0) {
+      // Send keyboard and screen-reader users straight to the first problem
+      const first = (Object.keys(allErrors) as Field[])[0];
+      document.getElementById(`listing-${first}`)?.focus();
       return;
     }
 
     setSubmitting(true);
-
     try {
       // Existing photos are already data URLs; new ones are converted here
       const images = await Promise.all(
@@ -175,11 +206,11 @@ export function CreateListingPage() {
       );
 
       const input = {
-        title: title.trim(),
-        description: description.trim(),
-        priceCents,
-        categoryId,
-        condition,
+        title: form.title.trim(),
+        description: form.description.trim(),
+        priceCents: Math.round(Number(form.price) * 100),
+        categoryId: form.categoryId,
+        condition: form.condition,
         images,
       };
 
@@ -189,41 +220,42 @@ export function CreateListingPage() {
         return;
       }
 
-      await createListing(input);
-
-      setSuccess("Your listing has been published successfully!");
-
-      // Clear form after successful submission
-      setTitle("");
-      setDescription("");
-      setPrice("");
-      setCategoryId("");
-      setCondition("");
-      photos.forEach((photo) => {
-        if (photo.file) URL.revokeObjectURL(photo.preview);
-      });
-      setPhotos([]);
+      const created = await createListing(input);
+      draft.clear();
+      navigate(`/marketplace/${created.id}`, { state: { flash: "Your listing is live!" } });
     } catch (err) {
       console.error("Save listing error:", err);
-
       setError(
         apiErrorMessage(
           err,
           isEdit ? "Failed to update listing. Please try again." : "Failed to create listing. Please try again.",
         ),
       );
-    } finally {
       setSubmitting(false);
     }
   }
 
+  function discardDraft() {
+    draft.clear();
+    setForm(emptyForm);
+    setTouched({});
+    setSubmitted(false);
+  }
+
   const backTo = isEdit ? `/marketplace/${id}` : "/marketplace";
+  const categoryName = categories.find((category) => category.id === form.categoryId)?.name;
+  const conditionName = CONDITIONS.find((c) => c.value === form.condition)?.label;
+  const priceNumber = Number(form.price);
+  const previewPrice = form.price.trim() !== "" && Number.isFinite(priceNumber) && priceNumber >= 0
+    ? priceNumber === 0 ? "Free" : `$${priceNumber.toFixed(2)}`
+    : "$—";
 
   return (
     <div className="min-h-screen bg-canvas">
       <Nav />
+      {leaveGuard}
 
-      <main id="main" className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
+      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-10 sm:py-14">
         {!notFound && (
           <Link to={backTo} className="link text-sm">
             {isEdit ? "← Back to listing" : "← Back to Marketplace"}
@@ -240,11 +272,7 @@ export function CreateListingPage() {
             : "Create a marketplace listing for other Fanshawe students."}
         </p>
 
-        {loadingListing && (
-          <p role="status" className="mt-8 text-sm text-ink-soft">
-            Loading listing...
-          </p>
-        )}
+        {loadingListing && <FormSkeleton label="Loading listing..." fields={5} />}
 
         {loadError && (
           <div role="alert" className="alert-error mt-8">
@@ -253,199 +281,192 @@ export function CreateListingPage() {
         )}
 
         {!loadingListing && !loadError && !notFound && (
-          <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {error && (
-                <div role="alert" className="alert-error">
-                  {error}
-                </div>
-              )}
+          <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+              <form onSubmit={handleSubmit} noValidate aria-busy={submitting} className="space-y-6">
+                {draft.restored && <DraftNotice onDiscard={discardDraft} note="Photos aren't saved, so add them again." />}
 
-              {success && (
-                <div
-                  role="status"
-                  className="mb-6 rounded-lg border border-green-300 bg-green-50 p-4 text-green-800"
-                >
-                  {success}
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="listing-title" className="field-label">
-                  Title *
-                </label>
-
-                <input
-                  id="listing-title"
-                  type="text"
-                  maxLength={100}
-                  placeholder="e.g. Calculus textbook"
-                  className="field-input"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="listing-description" className="field-label">
-                  Description *
-                </label>
-
-                <textarea
-                  id="listing-description"
-                  rows={5}
-                  maxLength={2000}
-                  placeholder="Describe the item and its condition..."
-                  className="field-input resize-none"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  required
-                />
-
-                <p className="mt-1 text-xs text-muted">
-                  Tell buyers about the item.
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="listing-price" className="field-label">
-                  Price *
-                </label>
-
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
-                    $
-                  </span>
-
-                  <input
-                    id="listing-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
-                    className="field-input pl-7"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="listing-category" className="field-label">
-                  Category *
-                </label>
-
-                <select
-                  id="listing-category"
-                  className="field-input"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  required
-                  disabled={loadingCategories}
-                >
-                  <option value="">
-                    {loadingCategories
-                      ? "Loading categories..."
-                      : "Select a category"}
-                  </option>
-
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="listing-condition" className="field-label">
-                  Condition *
-                </label>
-
-                <select
-                  id="listing-condition"
-                  className="field-input"
-                  value={condition}
-                  onChange={(e) => setCondition(e.target.value)}
-                  required
-                >
-                  <option value="">Select condition</option>
-                  <option value="NEW">New</option>
-                  <option value="LIKE_NEW">Like new</option>
-                  <option value="GOOD">Good</option>
-                  <option value="FAIR">Fair</option>
-                  <option value="POOR">Poor</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="listing-photos" className="field-label">
-                  Photos *
-                </label>
-
-                <input
-                  id="listing-photos"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={handlePhotoChange}
-                  className="field-input"
-                  aria-describedby="listing-photos-hint"
-                />
-
-                <p id="listing-photos-hint" className="mt-1 text-xs text-muted">
-                  Add up to 5 photos. JPG, PNG, or WebP. Maximum 2 MB each.
-                </p>
-
-                {photos.length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                    {photos.map((photo, index) => (
-                      <div
-                        key={photo.preview}
-                        className="relative overflow-hidden rounded-xl border border-line bg-surface"
-                      >
-                        <img
-                          src={photo.preview}
-                          alt={`Listing photo ${index + 1}`}
-                          className="aspect-square w-full object-cover"
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => removePhoto(index)}
-                          className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-xs text-white hover:bg-black"
-                          aria-label={`Remove photo ${index + 1}`}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
+                {error && (
+                  <div role="alert" className="alert-error">
+                    {error}
                   </div>
                 )}
-              </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <button
-                  type="submit"
-                  className="btn-primary px-6"
-                  disabled={submitting || loadingCategories}
-                >
-                  {submitting
-                    ? isEdit
-                      ? "Saving..."
-                      : "Publishing..."
-                    : isEdit
-                      ? "Save changes"
-                      : "Create listing"}
-                </button>
+                {submitted && Object.keys(allErrors).length > 0 && (
+                  <div role="alert" className="alert-error">
+                    Please fix the {Object.keys(allErrors).length === 1 ? "highlighted field" : `${Object.keys(allErrors).length} highlighted fields`} below.
+                  </div>
+                )}
 
-                <Link to={backTo} className="btn-secondary px-6">
-                  Cancel
-                </Link>
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="listing-title" className="field-label">Title *</label>
+                    <CharCount value={form.title} max={TITLE_MAX} />
+                  </div>
+                  <input
+                    id="listing-title"
+                    type="text"
+                    maxLength={TITLE_MAX}
+                    placeholder="e.g. Calculus textbook"
+                    className="field-input"
+                    value={form.title}
+                    onChange={set("title")}
+                    onBlur={blur("title")}
+                    {...errorProps(shown, "listing", "title")}
+                  />
+                  <FieldError errors={shown} prefix="listing" field="title" />
+                </div>
+
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="listing-description" className="field-label">Description *</label>
+                    <CharCount value={form.description} max={DESCRIPTION_MAX} />
+                  </div>
+                  <textarea
+                    id="listing-description"
+                    rows={5}
+                    maxLength={DESCRIPTION_MAX}
+                    placeholder="Describe the item and its condition..."
+                    className="field-input resize-none"
+                    value={form.description}
+                    onChange={set("description")}
+                    onBlur={blur("description")}
+                    {...errorProps(shown, "listing", "description")}
+                  />
+                  {shown.description ? (
+                    <FieldError errors={shown} prefix="listing" field="description" />
+                  ) : (
+                    <p className="mt-1 text-xs text-muted">Mention edition, size, wear, or anything a buyer should know.</p>
+                  )}
+                </div>
+
+                <div className="grid gap-6 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="listing-price" className="field-label">Price *</label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">$</span>
+                      <input
+                        id="listing-price"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.01"
+                        placeholder="0.00"
+                        className="field-input pl-7"
+                        value={form.price}
+                        onChange={set("price")}
+                        onBlur={blur("price")}
+                        {...errorProps(shown, "listing", "price")}
+                      />
+                    </div>
+                    <FieldError errors={shown} prefix="listing" field="price" />
+                  </div>
+
+                  <div>
+                    <label htmlFor="listing-categoryId" className="field-label">Category *</label>
+                    <select
+                      id="listing-categoryId"
+                      className="field-input"
+                      value={form.categoryId}
+                      onChange={set("categoryId")}
+                      onBlur={blur("categoryId")}
+                      disabled={loadingCategories}
+                      {...errorProps(shown, "listing", "categoryId")}
+                    >
+                      <option value="">{loadingCategories ? "Loading categories..." : "Select a category"}</option>
+                      {categories.map((category) => (
+                        <option key={category.id} value={category.id}>{category.name}</option>
+                      ))}
+                    </select>
+                    <FieldError errors={shown} prefix="listing" field="categoryId" />
+                  </div>
+
+                  <div>
+                    <label htmlFor="listing-condition" className="field-label">Condition *</label>
+                    <select
+                      id="listing-condition"
+                      className="field-input"
+                      value={form.condition}
+                      onChange={set("condition")}
+                      onBlur={blur("condition")}
+                      {...errorProps(shown, "listing", "condition")}
+                    >
+                      <option value="">Select condition</option>
+                      {CONDITIONS.map((c) => (
+                        <option key={c.value} value={c.value}>{c.label}</option>
+                      ))}
+                    </select>
+                    <FieldError errors={shown} prefix="listing" field="condition" />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="listing-photos" className="field-label">Photos *</label>
+                  <input
+                    id="listing-photos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handlePhotoChange}
+                    className="field-input"
+                    aria-invalid={shown.photos ? true : undefined}
+                    aria-describedby={shown.photos ? "listing-photos-error" : "listing-photos-hint"}
+                  />
+                  {shown.photos ? (
+                    <FieldError errors={shown} prefix="listing" field="photos" />
+                  ) : (
+                    <p id="listing-photos-hint" className="mt-1 text-xs text-muted">
+                      Add up to {MAX_PHOTOS} photos. JPG, PNG, or WebP. Maximum 2 MB each. The first photo is the cover.
+                    </p>
+                  )}
+
+                  {photos.length > 0 && (
+                    <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                      {photos.map((photo, index) => (
+                        <div key={photo.preview} className="relative overflow-hidden rounded-xl border border-line bg-surface">
+                          <img src={photo.preview} alt={`Listing photo ${index + 1}`} className="aspect-square w-full object-cover" />
+                          {index === 0 && (
+                            <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">Cover</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(index)}
+                            className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-xs text-white hover:bg-black"
+                            aria-label={`Remove photo ${index + 1}`}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <button type="submit" className="btn-primary px-6" disabled={submitting || loadingCategories}>
+                    {submitting ? (isEdit ? "Saving..." : "Publishing...") : isEdit ? "Save changes" : "Create listing"}
+                  </button>
+                  <Link to={backTo} className="btn-secondary px-6">Cancel</Link>
+                  <span className="sm:ml-auto"><DraftHint active={!isEdit && !isEmptyForm(form)} /></span>
+                </div>
+              </form>
+            </div>
+
+            <PreviewPanel>
+              <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+                {photos[0] ? (
+                  <img src={photos[0].preview} alt="" className="aspect-[4/3] w-full object-cover" />
+                ) : (
+                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-canvas text-sm text-muted">Cover photo</div>
+                )}
+                <div className="space-y-1.5 p-5">
+                  <p className={`line-clamp-2 font-semibold ${form.title.trim() ? "text-ink" : "text-muted"}`}>{form.title.trim() || "Your listing title"}</p>
+                  <p className="text-lg font-bold text-brand">{previewPrice}</p>
+                  <p className="text-xs text-muted">{[categoryName, conditionName].filter(Boolean).join(" · ") || "Category · Condition"}</p>
+                  {form.description.trim() && <p className="line-clamp-3 pt-1 text-sm text-ink-soft">{form.description}</p>}
+                </div>
               </div>
-            </form>
+            </PreviewPanel>
           </div>
         )}
       </main>

@@ -5,11 +5,14 @@
   --surface: #ffffff;
   --ink: #111318;
   --ink-soft: #454b57;
-  --muted: #737a88;
+  --muted: #687080;
   --line: #e5e7eb;
   --brand: #b3122e;
   --brand-dark: #8f0e24;
   --brand-soft: #fbeaed;
+  /* Filled red surfaces with white text (buttons, badges, own chat bubbles) */
+  --brand-fill: #b3122e;
+  --brand-fill-hover: #8f0e24;
   --danger: #b42318;
   --danger-soft: #fef3f2;
   --success: #067647;
@@ -36,6 +39,9 @@
     --brand: #e5566d;
     --brand-dark: #ef7286;
     --brand-soft: #2a151a;
+    /* Darker than --brand so white text keeps 4.5:1 contrast */
+    --brand-fill: #c8324c;
+    --brand-fill-hover: #a92139;
     --danger: #f97066;
     --danger-soft: #2a1513;
     --success: #47cd89;
@@ -61,6 +67,8 @@
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-fill: var(--brand-fill);
+  --color-brand-fill-hover: var(--brand-fill-hover);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
@@ -111,7 +119,7 @@ body {
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-brand-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center rounded-lg bg-brand-fill px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-brand-fill-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
@@ -266,6 +274,86 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Page transitions                                                   */
+/* ------------------------------------------------------------------ */
+
+/* Each page renders its own <main id="main">, so it fades in on every route */
+main#main {
+  animation: page-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Cards in list grids appear one after another */
+main ul.grid > li,
+main .preview-card {
+  animation: card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+main ul.grid > li:nth-child(2) { animation-delay: 40ms; }
+main ul.grid > li:nth-child(3) { animation-delay: 80ms; }
+main ul.grid > li:nth-child(4) { animation-delay: 120ms; }
+main ul.grid > li:nth-child(5) { animation-delay: 160ms; }
+main ul.grid > li:nth-child(6) { animation-delay: 200ms; }
+main ul.grid > li:nth-child(n + 7) { animation-delay: 240ms; }
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main#main,
+  main ul.grid > li,
+  main .preview-card {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Notifications (Toaster.tsx)                                        */
+/* ------------------------------------------------------------------ */
+
+.toast {
+  animation: toast-in 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.toast-timer {
+  animation: toast-timer 5s linear both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Navbar links (Nav.tsx)                                             */
 /* ------------------------------------------------------------------ */
 
@@ -306,6 +394,120 @@ body {
 
 .nav-link:active {
   transform: translateY(0) scale(0.97);
+}
+
+/* Current page: red text and the bar stays drawn */
+.nav-link[aria-current="page"],
+.nav-link.active {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.nav-link[aria-current="page"]::after,
+.nav-link.active::after {
+  transform: scaleX(1);
+}
+
+#mobile-nav .nav-link[aria-current="page"] {
+  background-color: var(--brand-soft);
+}
+
+#mobile-nav .nav-link[aria-current="page"]::after {
+  transform: scaleY(1);
+}
+
+/* Dropdown menus */
+.menu-chevron {
+  transition: transform 0.2s ease;
+}
+
+[aria-expanded="true"] > .menu-chevron {
+  transform: rotate(180deg);
+}
+
+.menu-panel {
+  transform-origin: top;
+  animation: menu-in 0.18s ease-out both;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menu-item {
+  transition: color 0.15s ease, background-color 0.15s ease, padding 0.2s ease;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  color: var(--brand);
+  background-color: var(--brand-soft);
+  padding-left: 1rem;
+}
+
+.menu-item[aria-current="page"] {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.menu-item-danger:hover,
+.menu-item-danger:focus-visible {
+  color: var(--danger);
+  background-color: var(--danger-soft);
+}
+
+/* Mobile bottom tab bar */
+.tab-bar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.55rem 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 0.2s ease;
+}
+
+.tab-link::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 30%;
+  right: 30%;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, var(--brand), var(--logo-accent));
+  transform: scaleX(0);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tab-link:hover,
+.tab-link[aria-current="page"] {
+  color: var(--brand);
+}
+
+.tab-link[aria-current="page"]::before {
+  transform: scaleX(1);
+}
+
+/* Keep the page's last content clear of the tab bar */
+@media (max-width: 1023.98px) {
+  body:has(.tab-bar) {
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Inside the mobile menu the bar sits on the left edge instead */
@@ -353,6 +555,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toast,
+  .menu-panel {
+    animation: none;
+  }
   .nav-link,
   .nav-link::after,
   .nav-avatar {
@@ -365,6 +571,49 @@ body {
   #mobile-nav .nav-link:focus-visible,
   .nav-avatar:hover,
   .nav-avatar:focus-visible {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Dashboard (DashboardPage.tsx)                                      */
+/* ------------------------------------------------------------------ */
+
+.dash-panel {
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.dash-panel:hover {
+  border-color: color-mix(in srgb, var(--brand) 25%, var(--line));
+  box-shadow: 0 10px 30px -18px var(--icon-glow);
+}
+
+.dash-row {
+  transition: background-color 0.15s ease, transform 0.2s ease;
+}
+
+.dash-row:hover,
+.dash-row:focus-visible {
+  background-color: var(--brand-soft);
+  transform: translateX(2px);
+}
+
+.dash-stat {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.dash-stat:hover,
+.dash-stat:focus-visible {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 35%, var(--line));
+  box-shadow: 0 12px 24px -16px var(--icon-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-row:hover,
+  .dash-row:focus-visible,
+  .dash-stat:hover,
+  .dash-stat:focus-visible {
     transform: none;
   }
 }
@@ -456,7 +705,20 @@ body {
     0 3px 6px -2px var(--icon-glow);
 }
 
+/* Empty-state icon floats gently */
+.empty-state-icon {
+  animation: icon-float 3.2s ease-in-out infinite;
+}
+
+@keyframes icon-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .empty-state-icon {
+    animation: none;
+  }
   .icon-3d,
   .icon-3d-glyph {
     transition: box-shadow 0.2s ease;

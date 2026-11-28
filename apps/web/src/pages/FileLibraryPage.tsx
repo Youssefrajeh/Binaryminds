@@ -8,6 +8,9 @@ import api from "../lib/api";
 import { apiErrorMessage } from "../lib/errors";
 import { formatFileSize } from "../lib/files";
 import { formatListTime } from "../lib/format";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { CourseFilesIcon } from "../components/SectionIcons";
 
 export function FileLibraryPage() {
   const [params, setParams] = useSearchParams();
@@ -45,7 +48,7 @@ export function FileLibraryPage() {
     setParams(code ? { course: code } : {});
   }
 
-  const chip = (active: boolean) => `rounded-full border px-3 py-1.5 text-sm font-medium ${active ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink-soft hover:border-brand"}`;
+  const chip = (active: boolean) => `rounded-full border px-3 py-1.5 text-sm font-medium ${active ? "border-brand bg-brand-fill text-white" : "border-line bg-surface text-ink-soft hover:border-brand"}`;
 
   return (
     <div className="min-h-screen bg-canvas"><Nav />
@@ -64,8 +67,8 @@ export function FileLibraryPage() {
         </section>
 
         {error && <div role="alert" className="alert-error mt-6 flex flex-wrap items-center justify-between gap-3"><span>{error}</span><button type="button" className="btn-secondary" onClick={() => setReload((value) => value + 1)}>Try again</button></div>}
-        {loading && <p role="status" className="mt-8 text-sm text-muted">Loading files...</p>}
-        {!loading && !error && files.length === 0 && <p className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center text-muted">{search.trim() || course ? "No files match this search." : "No files have been shared yet."}</p>}
+        {loading && <ListSkeleton label="Loading files..." />}
+        {!loading && !error && files.length === 0 && <EmptyState icon={CourseFilesIcon} title={search.trim() || course ? "Nothing matches" : "The library is empty"} message={search.trim() || course ? "No files match this search." : "No files have been shared yet."} />}
         {!loading && files.length > 0 && <ul aria-label="Files" className="mt-6 space-y-3">{files.map((file) => (
           <li key={file.id} className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">

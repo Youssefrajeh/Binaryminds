@@ -5,6 +5,10 @@ import { Nav } from "../components/Nav";
 import api from "../lib/api";
 import { apiErrorMessage } from "../lib/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { toast } from "../lib/toast";
+import { ListSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { StudyGroupsIcon } from "../components/SectionIcons";
 
 export function StudyGroupsPage() {
   const navigate = useNavigate();
@@ -22,7 +26,7 @@ export function StudyGroupsPage() {
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
-  const [notice, setNotice] = useState("");
+  
   const loadVersion = useRef(0);
 
   const loadGroups = useCallback(async () => {
@@ -76,7 +80,7 @@ export function StudyGroupsPage() {
         setPage(1);
       }
       setError("");
-      setNotice("Study group created. You are its first member and the group chat is ready.");
+      toast.success("Study group created. You are its first member and the group chat is ready.");
       setName("");
       setCourseCode("");
       setDescription("");
@@ -106,7 +110,7 @@ export function StudyGroupsPage() {
     try {
       await api.post(`/study-groups/${group.id}/leave`);
       setLeaving(null);
-      setNotice("You left the study group and its chat.");
+      toast.success("You left the study group and its chat.");
       await loadGroups();
     } catch (err) {
       setError(apiErrorMessage(err, "Failed to leave study group"));
@@ -126,12 +130,12 @@ export function StudyGroupsPage() {
               Join a group for your course. Every group has its own chat.
             </p>
           </div>
-          <button type="button" onClick={() => { setShowForm((v) => !v); setFormError(""); setNotice(""); }} disabled={creating || loading || busyId !== null} aria-expanded={showForm} aria-controls="create-study-group" className="btn-primary shrink-0">
+          <button type="button" onClick={() => { setShowForm((v) => !v); setFormError(""); }} disabled={creating || loading || busyId !== null} aria-expanded={showForm} aria-controls="create-study-group" className="btn-primary shrink-0">
             {showForm ? "Cancel" : "New group"}
           </button>
         </div>
 
-        {notice && <div role="status" className="alert-success mt-6">{notice}</div>}
+        
         {error && !leaving && <div role="alert" className="alert-error mt-6 flex flex-wrap items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" className="btn-secondary" disabled={loading} onClick={() => { setLoading(true); loadGroups(); }}>Try again</button>
@@ -198,11 +202,19 @@ export function StudyGroupsPage() {
 
         <div className="mt-6 space-y-3">
           {loading ? (
-            <p className="py-8 text-center text-sm text-muted">Loading study groups…</p>
+            <ListSkeleton label="Loading study groups…" count={3} className="" />
           ) : groups.length === 0 && !error ? (
-            <p className="rounded-2xl border border-dashed border-line py-10 text-center text-sm text-muted">
-              No study groups yet. Create the first one for your course.
-            </p>
+            <EmptyState
+              className=""
+              icon={StudyGroupsIcon}
+              title="Study better together"
+              message="No study groups yet. Create the first one for your course."
+              actions={!showForm ? (
+                <button type="button" className="btn-primary px-5" onClick={() => { setShowForm(true); setFormError(""); }}>
+                  Create a study group
+                </button>
+              ) : undefined}
+            />
           ) : (
             groups.map((group) => (
               <article key={group.id} className="rounded-2xl border border-line bg-surface p-5 shadow-sm">

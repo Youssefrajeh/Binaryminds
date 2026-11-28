@@ -43,6 +43,8 @@ const searchSchema = z
     to: calendarDate.optional(),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(12),
+    /** Only the signed-in student's own reports */
+    mine: z.enum(["true", "false"]).optional(),
   })
   .refine(({ from, to }) => !from || !to || from <= to, {
     message: "The start date must be on or before the end date",
@@ -120,11 +122,12 @@ lostFoundRouter.get("/", async (req, res) => {
       .json({ error: parsed.error.issues[0]?.message ?? "Invalid filters" });
     return;
   }
-  const { search, kind, category, location, from, to, page, limit } =
+  const { search, kind, category, location, from, to, page, limit, mine } =
     parsed.data;
   const visible = { OR: [{ removedAt: null }, { removedAt: { isSet: false } }] };
   const where: Prisma.LostFoundPostWhereInput = { AND: [visible] };
   if (kind) where.kind = kind;
+  if (mine === "true") where.authorId = req.user!.userId;
   // Older MongoDB documents predate the category field and belong under Other.
   if (category === "OTHER")
     where.OR = [

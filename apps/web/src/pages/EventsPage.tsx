@@ -5,6 +5,11 @@ import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/errors";
 import { EventCard } from "../components/EventCard";
 import { canOrganizeEvents, listSavedEvents, listUpcomingEvents, type CampusEvent } from "../services/eventService";
+import { toast } from "../lib/toast";
+import { useFlashToast } from "../lib/useFlashToast";
+import { ListingGridSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { EventsIcon } from "../components/SectionIcons";
 
 export function EventsPage() {
   const { user } = useAuth();
@@ -14,21 +19,20 @@ export function EventsPage() {
   const requestedPage = Number(params.get("page") || 1);
   const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000 ? requestedPage : 1;
   // The form sends a short confirmation here after saving or cancelling
-  const flash = (location.state as { flash?: string } | null)?.flash;
+  useFlashToast((location.state as { flash?: string } | null)?.flash);
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [notice, setNotice] = useState("");
+  
 
   function changePage(value: number) {
-    setNotice("");
     setParams({ ...(saved ? { view: "saved" } : {}), ...(value > 1 ? { page: String(value) } : {}) });
   }
 
   function onRsvpChange(id: string, isRsvped: boolean) {
-    setNotice(isRsvped ? "RSVP saved. You can find this event in Saved Events." : "Your RSVP has been cancelled.");
+    toast.success(isRsvped ? "RSVP saved. You can find this event in Saved Events." : "Your RSVP has been cancelled.");
     if (saved && !isRsvped) {
       setEvents((current) => current.filter((event) => event.id !== id));
       if (events.length === 1 && page > 1) changePage(page - 1);
@@ -74,9 +78,9 @@ export function EventsPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             {saved ? (
-              <Link to="/events" onClick={() => setNotice("")} className="btn-secondary">Back to events</Link>
+              <Link to="/events" className="btn-secondary">Back to events</Link>
             ) : (
-              <button type="button" className="btn-secondary" onClick={() => { setNotice(""); setParams({ view: "saved" }); }}>Saved Events</button>
+              <button type="button" className="btn-secondary" onClick={() => setParams({ view: "saved" })}>Saved Events</button>
             )}
             {canCreate && <>
               <Link to="/events/manage" className="btn-secondary">Event Management</Link>
@@ -88,19 +92,11 @@ export function EventsPage() {
         </div>
         <p className="mt-3 text-xs text-muted">Dates and times are shown in your local timezone.</p>
 
-        {flash && (
-          <div role="status" className="alert-success mt-8">
-            {flash}
-          </div>
-        )}
 
           <section aria-label={saved ? "Saved Events" : "Upcoming events"} className="mt-8 min-w-0">
-            {notice && <p role="status" className="alert-success mt-4">{notice}</p>}
-            {loading && (
-              <p role="status" className="mt-8 text-sm text-ink-soft">
-                Loading events...
-              </p>
-            )}
+            
+            {loading && <ListingGridSkeleton label="Loading events..." />}
+
 
             {!loading && error && (
               <div role="alert" className="alert-error mt-8 flex flex-wrap items-center justify-between gap-3">
@@ -112,16 +108,17 @@ export function EventsPage() {
             )}
 
             {!loading && !error && events.length === 0 && (
-              <div className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-                <h3 className="text-lg font-semibold text-ink">{saved ? "No saved events" : "No upcoming events"}</h3>
-                <p className="mt-2 text-sm text-ink-soft">{saved ? "RSVP to an upcoming event and it will appear here." : "Check back soon for new campus events."}</p>
-                {saved && <Link to="/events" className="btn-primary mt-5">Browse events</Link>}
-                {!saved && canCreate && (
-                  <Link to="/events/new" className="btn-primary mt-5 inline-flex px-5">
-                    Create an event
-                  </Link>
-                )}
-              </div>
+              <EmptyState
+                as="h3"
+                icon={EventsIcon}
+                title={saved ? "No saved events" : "No upcoming events"}
+                message={saved ? "RSVP to an upcoming event and it will appear here." : "Check back soon for new campus events."}
+                actions={saved ? (
+                  <Link to="/events" className="btn-primary px-5">Browse events</Link>
+                ) : canCreate ? (
+                  <Link to="/events/new" className="btn-primary px-5">Create an event</Link>
+                ) : undefined}
+              />
             )}
 
             {!loading && !error && events.length > 0 && (

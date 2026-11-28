@@ -18,9 +18,10 @@ export function categoryLabel(value: string): string {
 }
 
 /** Drops empty values so only active filters become query params */
-function toParams({ page, ...filters }: LostFoundFilters) {
+function toParams({ page, mine, ...filters }: LostFoundFilters) {
   return {
     ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+    ...(mine ? { mine: "true" } : {}),
     ...(page && page > 1 ? { page } : {}),
   };
 }

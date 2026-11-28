@@ -6,7 +6,12 @@ import { FieldError } from "../components/FieldError";
 import { errorProps, type Errors } from "../lib/fieldErrors";
 import { apiErrorMessage } from "../lib/errors";
 import { fileToDataUrl, photoError } from "../lib/image";
+import { useAuth } from "../context/AuthContext";
+import { useDraft } from "../lib/useDraft";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
+import { CharCount, DraftHint, DraftNotice, PreviewPanel } from "../components/FormExtras";
 import {
+  categoryLabel,
   createLostFoundPost,
   LOST_FOUND_CATEGORIES,
   type LostFoundCategory,
@@ -40,7 +45,10 @@ function validate(form: typeof emptyForm): FieldErrors {
   return errors;
 }
 
+const isEmptyForm = (form: typeof emptyForm) => Object.values(form).every((value) => !value.trim());
+
 export function CreateLostFoundPage() {
+  const { user } = useAuth();
   const [form, setForm] = useState(emptyForm);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
@@ -48,6 +56,22 @@ export function CreateLostFoundPage() {
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const draft = useDraft(user ? `lostfound:${user.id}` : null, form, setForm, isEmptyForm);
+  const leaveGuard = useUnsavedChanges(!submitting && (!isEmptyForm(form) || photo !== null), "Your text is kept as a draft on this device, but the photo will be lost.");
+
+  /** Check a field as soon as the student leaves it */
+  function blur(field: Exclude<Field, "kind" | "photo">) {
+    return () => {
+      const problem = validate(form)[field];
+      setErrors((current) => ({ ...current, [field]: problem }));
+    };
+  }
+
+  function discardDraft() {
+    draft.clear();
+    setForm(emptyForm);
+    setErrors({});
+  }
 
   useEffect(() => {
     return () => {
@@ -92,7 +116,13 @@ export function CreateLostFoundPage() {
     const found = validate(form);
     if (errors.photo) found.photo = errors.photo;
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      // Send keyboard and screen-reader users straight to the first problem
+      const first = Object.keys(found)[0];
+      const target = first === "kind" ? "input[name=lf-kind]" : `#lf-${first === "occurredOn" ? "date" : first}`;
+      document.querySelector<HTMLElement>(target)?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -107,6 +137,7 @@ export function CreateLostFoundPage() {
       });
 
       setSuccess(true);
+      draft.clear();
       setForm(emptyForm);
       removePhoto();
     } catch (err) {
@@ -119,8 +150,9 @@ export function CreateLostFoundPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <Nav />
+      {leaveGuard}
 
-      <main id="main" className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
+      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-10 sm:py-14">
         <Link to="/lost-found" className="link text-sm">
           ← Back to Lost &amp; Found
         </Link>
@@ -133,9 +165,12 @@ export function CreateLostFoundPage() {
           Help reunite Fanshawe students with their belongings.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
           <form onSubmit={handleSubmit} noValidate aria-busy={submitting}>
             <fieldset disabled={submitting} className="min-w-0 space-y-6">
+            {draft.restored && <DraftNotice onDiscard={discardDraft} note="Photos aren't saved, so add it again." />}
+
             {submitError && (
               <div role="alert" className="alert-error">
                 {submitError}
@@ -179,9 +214,12 @@ export function CreateLostFoundPage() {
             </fieldset>
 
             <div>
-              <label htmlFor="lf-title" className="field-label">
-                Title *
-              </label>
+              <div className="flex items-baseline justify-between">
+                <label htmlFor="lf-title" className="field-label">
+                  Title *
+                </label>
+                <CharCount value={form.title} max={100} />
+              </div>
               <input
                 id="lf-title"
                 type="text"
@@ -190,15 +228,19 @@ export function CreateLostFoundPage() {
                 className="field-input"
                 value={form.title}
                 onChange={(e) => update("title", e.target.value)}
+                onBlur={blur("title")}
                 {...errorProps(errors, "lf", "title")}
               />
               <FieldError errors={errors} prefix="lf" field="title" />
             </div>
 
             <div>
-              <label htmlFor="lf-description" className="field-label">
-                Description *
-              </label>
+              <div className="flex items-baseline justify-between">
+                <label htmlFor="lf-description" className="field-label">
+                  Description *
+                </label>
+                <CharCount value={form.description} max={2000} />
+              </div>
               <textarea
                 id="lf-description"
                 rows={4}
@@ -207,6 +249,7 @@ export function CreateLostFoundPage() {
                 className="field-input resize-none"
                 value={form.description}
                 onChange={(e) => update("description", e.target.value)}
+                onBlur={blur("description")}
                 {...errorProps(errors, "lf", "description")}
               />
               <FieldError errors={errors} prefix="lf" field="description" />
@@ -222,6 +265,7 @@ export function CreateLostFoundPage() {
                   className="field-input"
                   value={form.category}
                   onChange={(e) => update("category", e.target.value as LostFoundCategory)}
+                  onBlur={blur("category")}
                   {...errorProps(errors, "lf", "category")}
                 >
                   <option value="">Select a category</option>
@@ -245,6 +289,7 @@ export function CreateLostFoundPage() {
                   className="field-input"
                   value={form.occurredOn}
                   onChange={(e) => update("occurredOn", e.target.value)}
+                  onBlur={blur("occurredOn")}
                   aria-describedby={!errors.occurredOn ? "lf-date-hint" : undefined}
                   {...errorProps(errors, "lf", "occurredOn")}
                 />
@@ -265,6 +310,7 @@ export function CreateLostFoundPage() {
                 className="field-input"
                 value={form.location}
                 onChange={(e) => update("location", e.target.value)}
+                onBlur={blur("location")}
                 {...errorProps(errors, "lf", "location")}
               />
               <FieldError errors={errors} prefix="lf" field="location" />
@@ -309,16 +355,38 @@ export function CreateLostFoundPage() {
               )}
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <button type="submit" className="btn-primary px-6" disabled={submitting}>
                 {submitting ? "Posting..." : "Create post"}
               </button>
               <Link to="/lost-found" className="btn-secondary px-6">
                 Cancel
               </Link>
+              <span className="sm:ml-auto"><DraftHint active={!isEmptyForm(form)} /></span>
             </div>
             </fieldset>
           </form>
+        </div>
+
+        <PreviewPanel>
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            {photoPreview ? (
+              <img src={photoPreview} alt="" className="aspect-[4/3] w-full object-cover" />
+            ) : (
+              <div className="flex aspect-[4/3] w-full items-center justify-center bg-canvas text-sm text-muted">No photo</div>
+            )}
+            <div className="space-y-2 p-5">
+              <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${form.kind === "FOUND" ? "bg-success-soft text-success" : "bg-brand-soft text-brand"}`}>
+                {form.kind === "FOUND" ? "Found" : form.kind === "LOST" ? "Lost" : "Lost or found"}
+              </span>
+              <p className={`line-clamp-2 font-semibold ${form.title.trim() ? "text-ink" : "text-muted"}`}>{form.title.trim() || "What is the item?"}</p>
+              <p className="text-xs text-muted">
+                {[form.category ? categoryLabel(form.category) : "", form.location.trim(), form.occurredOn].filter(Boolean).join(" · ") || "Category · Where · When"}
+              </p>
+              {form.description.trim() && <p className="line-clamp-3 text-sm text-ink-soft">{form.description}</p>}
+            </div>
+          </div>
+        </PreviewPanel>
         </div>
       </main>
     </div>

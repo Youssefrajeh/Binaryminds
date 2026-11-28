@@ -7,6 +7,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { apiErrorMessage, isNotFound } from "../lib/errors";
 import { NotFoundState } from "../components/NotFoundState";
 import api from "../lib/api";
+import { toast } from "../lib/toast";
+import { DetailSkeleton } from "../components/Skeletons";
 
 type DetailsResult = { key: string; group: StudyGroupDetailsDto; members: StudyGroupMemberDto[]; hasMore: boolean };
 
@@ -20,7 +22,7 @@ export function StudyGroupDetailsPage() {
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
+  
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -49,7 +51,7 @@ export function StudyGroupDetailsPage() {
     if (busy || !current) return;
     setBusy(true);
     setActionError("");
-    setNotice("");
+    
     try {
       const response = await api.post<{ deleted?: boolean }>(`/study-groups/${id}/${action}`);
       if (!mounted.current) return;
@@ -58,7 +60,7 @@ export function StudyGroupDetailsPage() {
         navigate("/study-groups");
         return;
       }
-      setNotice(action === "join" ? "You joined the study group. Its chat is now available." : "You left the study group and its chat.");
+      toast.success(action === "join" ? "You joined the study group. Its chat is now available." : "You left the study group and its chat.");
       setPage(1);
       setReload((value) => value + 1);
     } catch (err) { if (mounted.current) setActionError(apiErrorMessage(err, `Could not ${action} the study group.`)); }
@@ -70,9 +72,9 @@ export function StudyGroupDetailsPage() {
     <main id="main" className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
       {!notFound && <Link to="/study-groups" className="link text-sm">Back to study groups</Link>}
       {notFound && <NotFoundState title="Study group not found" message="This study group doesn't exist. It may have been deleted when its last member left." backTo="/study-groups" backLabel="Back to study groups" />}
-      {loading && <p role="status" className="mt-8 text-sm text-muted">Loading study group...</p>}
+      {loading && <DetailSkeleton label="Loading study group..." image={false} />}
       {error && !notFound && <div role="alert" className="alert-error mt-6 flex flex-wrap items-center justify-between gap-3"><span>{error}</span><button type="button" className="btn-secondary" onClick={() => setReload((value) => value + 1)}>Try again</button></div>}
-      {notice && <p role="status" className="alert-success mt-6">{notice}</p>}
+      
       {actionError && !confirmLeave && <p role="alert" className="alert-error mt-6">{actionError}</p>}
       {current && <>
         <section className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-sm">

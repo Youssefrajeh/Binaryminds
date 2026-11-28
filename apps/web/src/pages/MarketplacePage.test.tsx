@@ -29,15 +29,22 @@ function mockApi(listings: unknown[] = [listing], hasMore = false) {
 }
 
 // MarketplacePage keeps a module-level cache, so load a fresh copy per test.
-async function renderPage() {
+async function renderPage(url = "/marketplace") {
   const { MarketplacePage } = await import("./MarketplacePage");
-  render(<MemoryRouter><MarketplacePage /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[url]}><MarketplacePage /></MemoryRouter>);
 }
 
 beforeEach(() => vi.resetModules());
 afterEach(cleanup);
 
 describe("MarketplacePage", () => {
+  it("restores filters from the URL, so Back and shared links keep them", async () => {
+    mockApi();
+    await renderPage("/marketplace?category=c1&condition=LIKE_NEW&mine=true");
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/listings", { params: { categoryId: "c1", condition: "LIKE_NEW", mine: "true" } }));
+    expect((screen.getByLabelText("My listings") as HTMLInputElement).checked).toBe(true);
+  });
+
   it("removes a moderated listing from an already-loaded board", async () => {
     mockApi(); await renderPage();
     await screen.findByText("Calculus textbook");

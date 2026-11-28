@@ -58,7 +58,7 @@ export function ConversationList({
           <button type="button" role="tab" aria-selected={tab === "requests"} onClick={() => onTabChange("requests")} className={tabClass(tab === "requests")}>
             Requests
             {requestCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">
+              <span className="ml-1.5 rounded-full bg-brand-fill px-1.5 py-0.5 text-[11px] font-semibold text-white">
                 {requestCount}
               </span>
             )}
@@ -90,7 +90,7 @@ export function ConversationList({
                     }`}
                   >
                     {c.type === "GROUP" ? (
-                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white" aria-hidden="true">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-fill text-white" aria-hidden="true">
                         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                           <circle cx="9" cy="7" r="4" />
@@ -116,7 +116,7 @@ export function ConversationList({
                         <p className={`truncate text-sm ${unread ? "text-ink" : "text-muted"}`}>{preview(c, meId)}</p>
                         {unread && (
                           <span
-                            className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                            className="shrink-0 rounded-full bg-brand-fill px-1.5 py-0.5 text-[11px] font-semibold text-white"
                             aria-label={`${c.unreadCount} unread`}
                           >
                             {c.unreadCount > 99 ? "99+" : c.unreadCount}

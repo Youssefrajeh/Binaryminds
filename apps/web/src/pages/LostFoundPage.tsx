@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContentRemoval } from "../lib/useContentRemoval";
+import { useClearUrlParams, useUrlParam } from "../lib/useUrlParam";
 import { Link } from "react-router";
 import { Nav } from "../components/Nav";
 import { ReportButton } from "../components/ReportButton";
@@ -7,6 +8,9 @@ import { StatusBadge } from "../components/StatusBadge";
 import { MessageButton } from "../components/MessageButton";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../lib/errors";
+import { ListingGridSkeleton } from "../components/Skeletons";
+import { EmptyState } from "../components/EmptyState";
+import { LostFoundIcon } from "../components/SectionIcons";
 import {
   categoryLabel,
   listLostFoundPosts,
@@ -32,12 +36,18 @@ export function LostFoundPage() {
   const [posts, setPosts] = useState<LostFoundPost[]>([]);
   const removePost = useCallback((id: string) => setPosts((current) => current.filter((post) => post.id !== id)), []);
   useContentRemoval("LOST_FOUND_POST", removePost);
-  const [search, setSearch] = useState("");
-  const [kind, setKind] = useState<LostFoundKind | "">("");
-  const [category, setCategory] = useState<LostFoundCategory | "">("");
-  const [location, setLocation] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Filters live in the URL so Back navigation (or a shared link) keeps them
+  const [search, setSearch] = useUrlParam("search");
+  const [kindParam, setKind] = useUrlParam("kind");
+  const [categoryParam, setCategory] = useUrlParam("category");
+  const kind = (kindParam === "LOST" || kindParam === "FOUND" ? kindParam : "") as LostFoundKind | "";
+  const category = (LOST_FOUND_CATEGORIES.some((c) => c.value === categoryParam) ? categoryParam : "") as LostFoundCategory | "";
+  const [location, setLocation] = useUrlParam("location");
+  const [from, setFrom] = useUrlParam("from");
+  const [to, setTo] = useUrlParam("to");
+  const [mineParam, setMineParam] = useUrlParam("mine");
+  const mine = mineParam === "true";
+  const clearUrlParams = useClearUrlParams();
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -52,7 +62,7 @@ export function LostFoundPage() {
   // An invalid date range is shown straight from the inputs; nothing is fetched
   const error = rangeInvalid ? "The start date must be on or before the end date." : loadError;
   const loading = !rangeInvalid && fetching;
-  const hasFilters = !!(search.trim() || kind || category || location.trim() || from || to);
+  const hasFilters = !!(search.trim() || kind || category || location.trim() || from || to || mine);
 
   // A filter change goes back to the first page in the same render batch
   function onFilter<T extends string>(setter: (value: T) => void) {
@@ -67,12 +77,7 @@ export function LostFoundPage() {
   }
 
   function clearFilters() {
-    setSearch("");
-    setKind("");
-    setCategory("");
-    setLocation("");
-    setFrom("");
-    setTo("");
+    clearUrlParams(["search", "kind", "category", "location", "from", "to", "mine"]);
     setPage(1);
     setLoadedPage(0);
     setFetching(true);
@@ -99,6 +104,7 @@ export function LostFoundPage() {
           location: trimmedLocation,
           from,
           to,
+          mine,
           page,
         });
         if (stale) return;
@@ -123,7 +129,7 @@ export function LostFoundPage() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [search, kind, category, location, from, to, page, rangeInvalid, reloadKey]);
+  }, [search, kind, category, location, from, to, mine, page, rangeInvalid, reloadKey]);
 
   async function handleResolve(id: string) {
     setActionError("");
@@ -250,7 +256,16 @@ export function LostFoundPage() {
               />
             </div>
 
-            <div className="flex items-end sm:col-span-2 lg:col-span-2">
+            <div className="flex items-end gap-4 sm:col-span-2 lg:col-span-2">
+              <label className="flex shrink-0 items-center gap-2 pb-2.5 text-sm font-medium text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-brand"
+                  checked={mine}
+                  onChange={(e) => onFilter(setMineParam)({ target: { value: e.target.checked ? "true" : "" } })}
+                />
+                My posts
+              </label>
               <button
                 type="button"
                 className="btn-secondary w-full"
@@ -279,28 +294,21 @@ export function LostFoundPage() {
           </div>
         )}
 
-        {loading && page === 1 && (
-          <p role="status" className="mt-8 text-sm text-ink-soft">
-            Loading posts...
-          </p>
-        )}
+        {loading && page === 1 && <ListingGridSkeleton label="Loading posts..." />}
 
         {!loading && !error && posts.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-            <h2 className="text-lg font-semibold text-ink">
-              {hasFilters ? "No posts match your filters" : "No posts yet"}
-            </h2>
-            <p className="mt-2 text-sm text-ink-soft">
-              {hasFilters
-                ? "Try a different keyword, or widen the date range."
-                : "Be the first to report a lost or found item."}
-            </p>
-            {hasFilters && (
-              <button type="button" className="btn-secondary mt-5 px-5" onClick={clearFilters}>
+          <EmptyState
+            icon={LostFoundIcon}
+            title={hasFilters ? "No posts match your filters" : "No posts yet"}
+            message={hasFilters ? "Try a different keyword, or widen the date range." : "Be the first to report a lost or found item."}
+            actions={hasFilters ? (
+              <button type="button" className="btn-secondary px-5" onClick={clearFilters}>
                 Clear filters
               </button>
+            ) : (
+              <Link to="/lost-found/new" className="btn-primary px-5">Report an item</Link>
             )}
-          </div>
+          />
         )}
 
         {posts.length > 0 && !rangeInvalid && !(loading && page === 1) && (!error || page > 1) && (

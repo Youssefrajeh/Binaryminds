@@ -122,7 +122,32 @@ describe("header", () => {
   it("badges Messages with unread messages plus pending requests", () => {
     signIn();
     render(<MemoryRouter><Nav /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: /Messages/ }).textContent).toContain("3");
-    expect(screen.getByLabelText("3 unread")).toBeTruthy();
+    const main = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(main.getByRole("link", { name: /Messages/ }).textContent).toContain("3");
+    expect(main.getByLabelText("3 unread")).toBeTruthy();
+    const tabs = within(screen.getByRole("navigation", { name: "Quick navigation" }));
+    expect(tabs.getByRole("link", { name: /Chats.*3 unread/ }).getAttribute("href")).toBe("/messages");
+  });
+
+  it("marks the current section and keeps secondary pages in the More menu", () => {
+    signIn("ORGANIZER");
+    render(<MemoryRouter initialEntries={["/events/manage"]}><Nav /></MemoryRouter>);
+    const main = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(main.getByRole("link", { name: "Events" }).getAttribute("aria-current")).toBeNull();
+    const more = main.getByRole("button", { name: "More pages" });
+    expect(more.className).toContain("active");
+    fireEvent.click(more);
+    expect(main.getByRole("link", { name: "Event Management" }).getAttribute("aria-current")).toBe("page");
+    expect(main.getByRole("link", { name: "Course files" }).getAttribute("href")).toBe("/files");
+  });
+
+  it("keeps profile and log out in the account menu", () => {
+    signIn();
+    render(<MemoryRouter><Nav /></MemoryRouter>);
+    const main = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(main.queryByRole("button", { name: "Log out" })).toBeNull();
+    fireEvent.click(main.getByRole("button", { name: "Account menu" }));
+    expect(main.getByRole("link", { name: "Your profile" }).getAttribute("href")).toBe("/profile");
+    expect(main.getByRole("button", { name: "Log out" })).toBeTruthy();
   });
 });

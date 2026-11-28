@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Nav } from "../components/Nav";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -8,6 +8,11 @@ import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage, isNotFound } from "../lib/errors";
 import { NotFoundState } from "../components/NotFoundState";
 import { fileToDataUrl, photoError as validatePhoto } from "../lib/image";
+import { FormSkeleton } from "../components/Skeletons";
+import { DraftHint, DraftNotice, PreviewPanel } from "../components/FormExtras";
+import { useDraft } from "../lib/useDraft";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
+import { formatEventDateRange } from "../lib/format";
 import {
   cancelEvent,
   canOrganizeEvents,
@@ -86,6 +91,9 @@ function validate(form: Form, originalStart?: string): Errors<Field> {
   return errors;
 }
 
+// The photo is stored as a big data URL, so drafts keep only the text fields
+const isEmptyForm = (form: Form) => Object.entries(form).every(([key, value]) => key === "imageUrl" || !value.trim());
+
 export function EventFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
@@ -107,6 +115,20 @@ export function EventFormPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
+
+  const textOnly = useMemo(() => ({ ...form, imageUrl: "" }), [form]);
+  // A restored draft keeps any photo already picked
+  const draft = useDraft(isEdit || !user ? null : `event:${user.id}`, textOnly, (saved) => setForm((current) => ({ ...saved, imageUrl: current.imageUrl })), isEmptyForm);
+  const saved = event ? toForm(event) : emptyForm;
+  const leaveGuard = useUnsavedChanges(!submitting && !cancelling && JSON.stringify(form) !== JSON.stringify(saved), isEdit ? undefined : "Your text is kept as a draft on this device, but any photos you added will be lost.");
+
+  /** Check a field as soon as the student leaves it */
+  function blur(field: Field) {
+    return () => {
+      const problem = validate(form, event?.startsAt)[field];
+      setErrors((current) => ({ ...current, [field]: problem }));
+    };
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -165,7 +187,10 @@ export function EventFormPage() {
 
     const found = validate(form, event?.startsAt);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      document.getElementById(`ev-${Object.keys(found)[0]}`)?.focus();
+      return;
+    }
 
     const input = {
       title: form.title.trim(),
@@ -184,6 +209,7 @@ export function EventFormPage() {
         navigate("/events", { state: { flash: "Event updated." } });
       } else {
         await createEvent(input);
+        draft.clear();
         navigate("/events", { state: { flash: "Event created." } });
       }
     } catch (err) {
@@ -222,8 +248,9 @@ export function EventFormPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <Nav />
+      {leaveGuard}
 
-      <main id="main" className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
+      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-10 sm:py-14">
         {!notFound && (
           <Link to="/events" className="link text-sm">
             ← Back to events
@@ -234,11 +261,7 @@ export function EventFormPage() {
           {isEdit ? "Edit event" : "Create an event"}
         </h1>}
 
-        {loading && (
-          <p role="status" className="mt-8 text-sm text-ink-soft">
-            Loading event...
-          </p>
-        )}
+        {loading && <FormSkeleton label="Loading event..." fields={6} />}
 
         {(loadError || blocked) && !loading && !notFound && (
           <div role="alert" className="alert-error mt-8">
@@ -247,8 +270,20 @@ export function EventFormPage() {
         )}
 
         {!loading && !loadError && !blocked && !notFound && (
-          <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+          <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
             <form onSubmit={handleSubmit} noValidate className="space-y-6">
+              {draft.restored && (
+                <DraftNotice
+                  note="Photos aren't saved, so add it again."
+                  onDiscard={() => {
+                    draft.clear();
+                    setForm((current) => ({ ...emptyForm, imageUrl: current.imageUrl }));
+                    setErrors({});
+                  }}
+                />
+              )}
+
               {submitError && (
                 <div role="alert" className="alert-error">
                   {submitError}
@@ -266,6 +301,7 @@ export function EventFormPage() {
                   className="field-input"
                   value={form.title}
                   onChange={(e) => update("title", e.target.value)}
+                  onBlur={blur("title")}
                   {...errorProps(errors, "ev", "title")}
                 />
                 <FieldError errors={errors} prefix="ev" field="title" />
@@ -282,6 +318,7 @@ export function EventFormPage() {
                   className="field-input resize-none"
                   value={form.description}
                   onChange={(e) => update("description", e.target.value)}
+                  onBlur={blur("description")}
                   {...errorProps(errors, "ev", "description")}
                 />
                 <FieldError errors={errors} prefix="ev" field="description" />
@@ -300,6 +337,7 @@ export function EventFormPage() {
                     className="field-input"
                     value={form.date}
                     onChange={(e) => update("date", e.target.value)}
+                  onBlur={blur("date")}
                     {...errorProps(errors, "ev", "date")}
                   />
                   <FieldError errors={errors} prefix="ev" field="date" />
@@ -314,6 +352,7 @@ export function EventFormPage() {
                     className="field-input"
                     value={form.startTime}
                     onChange={(e) => update("startTime", e.target.value)}
+                  onBlur={blur("startTime")}
                     {...errorProps(errors, "ev", "startTime")}
                   />
                   <FieldError errors={errors} prefix="ev" field="startTime" />
@@ -322,7 +361,7 @@ export function EventFormPage() {
                   <label htmlFor="ev-endDate" className="field-label">
                     End date (optional)
                   </label>
-                  <input id="ev-endDate" type="date" min={form.date || undefined} className="field-input" value={form.endDate} onChange={(e) => update("endDate", e.target.value)} {...errorProps(errors, "ev", "endDate")} />
+                  <input id="ev-endDate" type="date" min={form.date || undefined} className="field-input" value={form.endDate} onChange={(e) => update("endDate", e.target.value)} onBlur={blur("endDate")} {...errorProps(errors, "ev", "endDate")} />
                   <FieldError errors={errors} prefix="ev" field="endDate" />
                 </div>
                 <div>
@@ -335,6 +374,7 @@ export function EventFormPage() {
                     className="field-input"
                     value={form.endTime}
                     onChange={(e) => update("endTime", e.target.value)}
+                  onBlur={blur("endTime")}
                     {...errorProps(errors, "ev", "endTime")}
                   />
                   <FieldError errors={errors} prefix="ev" field="endTime" />
@@ -365,6 +405,7 @@ export function EventFormPage() {
                   className="field-input"
                   value={form.location}
                   onChange={(e) => update("location", e.target.value)}
+                  onBlur={blur("location")}
                   {...errorProps(errors, "ev", "location")}
                 />
                 <FieldError errors={errors} prefix="ev" field="location" />
@@ -394,6 +435,7 @@ export function EventFormPage() {
                 <Link to="/events" className="btn-secondary px-6">
                   Back
                 </Link>
+                {!isEdit && <span className="sm:ml-auto"><DraftHint active={!isEmptyForm(form)} /></span>}
                 {isEdit && (
                   <button
                     type="button"
@@ -409,6 +451,27 @@ export function EventFormPage() {
                 )}
               </div>
             </form>
+          </div>
+
+          <PreviewPanel>
+            <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+              {form.imageUrl ? (
+                <img src={form.imageUrl} alt="" className="aspect-[16/9] w-full object-cover" />
+              ) : (
+                <div className="flex aspect-[16/9] w-full items-center justify-center bg-canvas text-sm text-muted">Event photo</div>
+              )}
+              <div className="space-y-2 p-5">
+                <p className="text-xs font-semibold text-brand">
+                  {form.date && form.startTime
+                    ? formatEventDateRange(toIso(form.date, form.startTime), form.endDate || null, form.endTime ? toIso(form.endDate || form.date, form.endTime) : null)
+                    : "Date and time"}
+                </p>
+                <p className={`line-clamp-2 font-semibold ${form.title.trim() ? "text-ink" : "text-muted"}`}>{form.title.trim() || "Event title"}</p>
+                <p className="text-xs text-muted">{form.location.trim() || "Location"}{organizerName ? ` · ${organizerName}` : ""}</p>
+                {form.description.trim() && <p className="line-clamp-3 text-sm text-ink-soft">{form.description}</p>}
+              </div>
+            </div>
+          </PreviewPanel>
           </div>
         )}
 

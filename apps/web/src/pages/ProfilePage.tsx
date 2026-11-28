@@ -6,6 +6,9 @@ import { Avatar } from "../components/Avatar";
 import { useAuth } from "../context/AuthContext";
 import { toSquareAvatar } from "../lib/image";
 import api from "../lib/api";
+import { toast } from "../lib/toast";
+import { useFlashToast } from "../lib/useFlashToast";
+import { ProfileSkeleton } from "../components/Skeletons";
 
 function formatMemberSince(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -22,7 +25,7 @@ export function ProfilePage() {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(justSaved ? "Profile saved!" : "");
+  
   const [uploading, setUploading] = useState(false);
   const [fetching, setFetching] = useState(true);
 
@@ -39,11 +42,7 @@ export function ProfilePage() {
       .finally(() => setFetching(false));
   }, [updateUser]);
 
-  useEffect(() => {
-    if (!success) return;
-    const timer = setTimeout(() => setSuccess(""), 3000);
-    return () => clearTimeout(timer);
-  }, [success]);
+  useFlashToast(justSaved ? "Profile saved!" : undefined);
 
   async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -51,13 +50,12 @@ export function ProfilePage() {
     if (!file) return;
 
     setError("");
-    setSuccess("");
     setUploading(true);
     try {
       const image = await toSquareAvatar(file);
       await api.put("/profile/me/avatar", { image });
       await refreshUser();
-      setSuccess("Profile picture updated!");
+      toast.success("Profile picture updated!");
     } catch (err: any) {
       setError(
         err.response?.data?.error || err.message || "Failed to upload picture",
@@ -69,12 +67,11 @@ export function ProfilePage() {
 
   async function handleRemovePhoto() {
     setError("");
-    setSuccess("");
     setUploading(true);
     try {
       await api.delete("/profile/me/avatar");
       await refreshUser();
-      setSuccess("Profile picture removed");
+      toast.success("Profile picture removed");
     } catch (err: any) {
       setError(err.response?.data?.error || "Failed to remove picture");
     } finally {
@@ -105,13 +102,12 @@ export function ProfilePage() {
 
         <div className="mt-6 space-y-3" aria-live="polite">
           {error && <div className="alert-error">{error}</div>}
-          {success && <div className="alert-success">{success}</div>}
+
         </div>
 
         {fetching && !user ? (
-          <p className="mt-8 py-8 text-center text-sm text-muted">
-            Loading profile…
-          </p>
+          <ProfileSkeleton />
+
         ) : (
           <div className="mt-6 space-y-6">
             {/* Identity card */}
@@ -133,7 +129,7 @@ export function ProfilePage() {
                     onClick={() => fileInput.current?.click()}
                     disabled={uploading}
                     aria-label="Change profile picture"
-                    className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-surface bg-brand text-white shadow-sm transition hover:bg-brand-dark disabled:opacity-60"
+                    className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-surface bg-brand-fill text-white shadow-sm transition hover:bg-brand-fill-hover disabled:opacity-60"
                   >
                     <svg
                       viewBox="0 0 24 24"

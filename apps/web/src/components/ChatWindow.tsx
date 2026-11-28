@@ -13,6 +13,7 @@ import { apiErrorMessage } from "../lib/errors";
 import { readFileAsBase64, sharedFileProblem } from "../lib/files";
 import { formatDayLabel, formatMessageTime, newClientId } from "../lib/format";
 import api from "../lib/api";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 type UiMessage = MessageDto & { status?: "sending" | "failed"; error?: string };
 
@@ -57,6 +58,7 @@ export function ChatWindow({ conversation, meId, onRead, onConversationChanged }
   const [text, setText] = useState("");
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
   const [busyAction, setBusyAction] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -334,13 +336,17 @@ export function ChatWindow({ conversation, meId, onRead, onConversationChanged }
   }
 
   /* ---- Request / block actions ---- */
-  async function runAction(action: "accept" | "ignore" | "block") {
-    if (action === "block" && !window.confirm(`Block ${conversation.name}? They won't be able to message you here.`)) return;
+  async function runAction(action: "accept" | "ignore" | "block", confirmed = false) {
+    if (action === "block" && !confirmed) {
+      setConfirmBlock(true);
+      return;
+    }
 
     setBusyAction(true);
     setError("");
     try {
       await api.patch(`/conversations/${conversationId}/${action}`);
+      setConfirmBlock(false);
       onConversationChanged();
       if (action !== "accept") navigate("/messages");
     } catch (err: any) {
@@ -356,6 +362,18 @@ export function ChatWindow({ conversation, meId, onRead, onConversationChanged }
 
   return (
     <div className="flex h-full flex-col">
+      <ConfirmDialog
+        open={confirmBlock}
+        title={`Block ${conversation.name}?`}
+        confirmLabel="Block"
+        busyLabel="Blocking..."
+        busy={busyAction}
+        error={confirmBlock ? error : undefined}
+        onConfirm={() => runAction("block", true)}
+        onCancel={() => setConfirmBlock(false)}
+      >
+        They won't be able to message you here. To unblock later, use the Message button on their profile.
+      </ConfirmDialog>
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-line px-4 py-3">
         <Link to="/messages" className="-ml-1 rounded-lg p-1.5 text-ink-soft hover:bg-canvas sm:hidden" aria-label="Back to conversations">
@@ -445,7 +463,7 @@ export function ChatWindow({ conversation, meId, onRead, onConversationChanged }
                     )}
                     <div
                       className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${
-                        mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-canvas text-ink"
+                        mine ? "rounded-br-md bg-brand-fill text-white" : "rounded-bl-md bg-canvas text-ink"
                       } ${m.status === "sending" ? "opacity-60" : ""} ${m.status === "failed" ? "ring-2 ring-danger/50" : ""}`}
                     >
                       {m.text}

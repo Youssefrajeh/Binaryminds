@@ -6,6 +6,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { PageTitle } from "./components/PageTitle";
 import { SkipLink } from "./components/SkipLink";
+import { Toaster } from "./components/Toaster";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { LandingPage } from "./pages/LandingPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -42,6 +43,7 @@ function App() {
       <ScrollToTop />
       <PageTitle />
       <SkipLink />
+      <Toaster />
       <AuthProvider>
         <SocketProvider>
           <Suspense fallback={<p role="status" className="min-h-screen bg-canvas p-10 text-center text-ink-soft">Loading page...</p>}>

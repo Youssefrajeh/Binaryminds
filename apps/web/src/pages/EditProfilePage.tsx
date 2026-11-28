@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router";
 import { Nav } from "../components/Nav";
 import { useAuth } from "../context/AuthContext";
 import api from "../lib/api";
+import { FormSkeleton } from "../components/Skeletons";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
 
 export function EditProfilePage() {
   const { user, updateUser } = useAuth();
@@ -22,6 +24,10 @@ export function EditProfilePage() {
   // show blanks and saving would erase the student's details
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  // What was loaded, so leaving the tab only warns about real changes
+  const [savedSnapshot, setSavedSnapshot] = useState("");
+  const snapshot = JSON.stringify([displayName, program, courses, yearOfStudy, bio, interests]);
+  const leaveGuard = useUnsavedChanges(!fetching && !loading && savedSnapshot !== "" && snapshot !== savedSnapshot, "Your profile changes haven't been saved.");
 
   useEffect(() => {
     async function loadProfile() {
@@ -37,6 +43,8 @@ export function EditProfilePage() {
           setBio(data.profile.bio || "");
           setInterests(data.profile.interests || []);
         }
+        const p = data.profile ?? {};
+        setSavedSnapshot(JSON.stringify([p.displayName || "", p.program || "", (p.courses || []).join(", "), p.yearOfStudy?.toString() || "", p.bio || "", p.interests || []]));
       } catch {
         setLoadError("We couldn't load your profile, so it can't be edited right now.");
       } finally {
@@ -98,6 +106,7 @@ export function EditProfilePage() {
   return (
     <div className="min-h-screen bg-canvas">
       <Nav />
+      {leaveGuard}
       <main id="main" className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-14">
         <Link to="/profile" className="link text-sm">← Back to profile</Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink">Edit profile</h1>
@@ -107,7 +116,7 @@ export function EditProfilePage() {
 
         <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
           {fetching ? (
-            <p className="py-8 text-center text-sm text-muted">Loading profile…</p>
+            <FormSkeleton label="Loading profile…" className="" />
           ) : loadError ? (
             <div className="py-6 text-center">
               <div role="alert" className="alert-error">{loadError}</div>

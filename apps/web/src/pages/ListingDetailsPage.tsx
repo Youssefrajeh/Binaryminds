@@ -10,6 +10,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { apiErrorMessage, isNotFound } from "../lib/errors";
 import { NotFoundState } from "../components/NotFoundState";
+import { useFlashToast } from "../lib/useFlashToast";
+import { DetailSkeleton } from "../components/Skeletons";
 import {
   deleteListing,
   getListing,
@@ -23,7 +25,7 @@ export function ListingDetailsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   // The edit form sends a short confirmation here after saving
-  const flash = (location.state as { flash?: string } | null)?.flash;
+  useFlashToast((location.state as { flash?: string } | null)?.flash);
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -111,15 +113,8 @@ export function ListingDetailsPage() {
           </Link>
         )}
 
-        {flash && (
-          <div role="status" className="alert-success mt-6">
-            {flash}
-          </div>
-        )}
 
-        {loading && (
-          <p className="mt-8 text-sm text-ink-soft">Loading listing...</p>
-        )}
+        {loading && <DetailSkeleton label="Loading listing..." />}
 
         {notFound && <NotFoundState title="Listing not found" message="This listing doesn't exist or is no longer available." backTo="/marketplace" backLabel="Back to Marketplace" />}
         {error && <div className="alert-error mt-8">{error}</div>}
