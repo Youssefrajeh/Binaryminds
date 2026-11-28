@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 
 const navLink =
-  "whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition hover:bg-canvas hover:text-ink";
+  "whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-ink-soft transition hover:bg-canvas hover:text-ink 2xl:px-3";
 
 export function Nav() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -18,8 +18,8 @@ export function Nav() {
   // The signed-in link row needs far more width than the guest one, and
   // organizers and administrators get extra links on top of that
   const staffLinks = user?.role === "ORGANIZER" || user?.role === "ADMINISTRATOR";
-  const desktopNav = !isAuthenticated ? "hidden sm:flex" : staffLinks ? "hidden 2xl:flex" : "hidden xl:flex";
-  const mobileOnly = !isAuthenticated ? "sm:hidden" : staffLinks ? "2xl:hidden" : "xl:hidden";
+  const desktopNav = !isAuthenticated ? "hidden sm:flex" : staffLinks ? "hidden xl:flex" : "hidden lg:flex";
+  const mobileOnly = !isAuthenticated ? "sm:hidden" : staffLinks ? "xl:hidden" : "lg:hidden";
   const badge = unreadTotal + requestCount;
   const badgeEl =
     badge > 0 ? (
@@ -39,7 +39,7 @@ export function Nav() {
         </div>
 
         {/* Desktop nav */}
-        <nav className={`${desktopNav} min-w-0 flex-wrap items-center justify-end gap-1`}>
+        <nav className={`${desktopNav} min-w-0 flex-wrap items-center justify-end gap-0.5 2xl:gap-1`}>
           <ThemeToggle />
           <Link to="/about" className={navLink}>
             About
