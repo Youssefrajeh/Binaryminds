@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 
 const navLink =
-  "whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-ink-soft transition hover:bg-canvas hover:text-ink 2xl:px-3";
+  "nav-link whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-ink-soft 2xl:px-3";
 
 export function Nav() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -75,7 +75,8 @@ export function Nav() {
               </Link>
               <Link
                 to="/profile"
-                className={`${navLink} flex items-center gap-2`}
+                className="nav-avatar flex items-center rounded-full p-1"
+                aria-label="Your profile"
               >
                 <Avatar
                   name={name}
@@ -83,7 +84,7 @@ export function Nav() {
                   className="h-7 w-7 text-xs"
                 />
               </Link>
-              <button onClick={logout} className="btn-secondary whitespace-nowrap">
+              <button onClick={logout} className="btn-secondary nav-logout whitespace-nowrap">
                 Log out
               </button>
             </>
