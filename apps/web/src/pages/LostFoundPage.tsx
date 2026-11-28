@@ -366,7 +366,7 @@ export function LostFoundPage() {
                       {!isOwner && !resolved && (
                         <MessageButton recipientId={post.authorId} label="Message poster" className="btn-secondary" />
                       )}
-                      {isOwner && !resolved && (
+                      {(isOwner || user?.role === "ADMINISTRATOR") && !resolved && (
                         <button
                           type="button"
                           className="btn-secondary"

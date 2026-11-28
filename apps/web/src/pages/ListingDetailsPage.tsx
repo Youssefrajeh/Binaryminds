@@ -95,6 +95,8 @@ export function ListingDetailsPage() {
   }
 
   const isOwner = !!listing && user?.id === listing.seller.id;
+  // Administrators can manage any listing.
+  const canManage = isOwner || (!!listing && user?.role === "ADMINISTRATOR");
   const sold = listing?.status === "SOLD";
   const busy = markingSold || deleting;
 
@@ -193,8 +195,8 @@ export function ListingDetailsPage() {
                 <ReportButton targetType="LISTING" targetId={listing.id} ownerId={listing.seller.id} label={`Report listing: ${listing.title}`} />
               </div>
 
-              {isOwner ? (
-                <section aria-label="Manage your listing" className="mt-6 space-y-3">
+              {canManage ? (
+                <section aria-label={isOwner ? "Manage your listing" : "Manage this listing"} className="mt-6 space-y-3">
                   {actionError && (
                     <div role="alert" className="alert-error">
                       {actionError}

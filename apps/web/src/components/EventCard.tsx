@@ -52,7 +52,7 @@ export function EventCard({ event, management = false, onRsvpChange }: { event: 
           </button>
         )}
         {onRsvpChange && event.isRsvped && <span className="self-center text-sm font-medium text-success">RSVP saved</span>}
-        {user?.id === event.organizerId && canOrganizeEvents(user.role) && event.status !== "CANCELLED" && (
+        {(user?.id === event.organizerId || user?.role === "ADMINISTRATOR") && canOrganizeEvents(user?.role) && event.status !== "CANCELLED" && (
           <Link to={`/events/${event.id}/edit`} className="btn-secondary" aria-label={`Edit ${event.title}`}>Edit</Link>
         )}
         {event.status === "PUBLISHED" && <MessageButton recipientId={event.organizerId} eventId={event.id} label="Message organizer" />}

@@ -7,6 +7,7 @@ import {
 } from "@campushub/shared";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { isAdministrator } from "../middleware/roles.middleware.js";
 import { photoSchema } from "../lib/photos.js";
 import { thumbnailToStore } from "../lib/thumbnails.js";
 import { lostFoundThumbnails } from "../lib/photoThumbnails.js";
@@ -182,7 +183,7 @@ lostFoundRouter.patch("/:id/resolve", async (req, res) => {
       res.status(404).json({ error: "Post not found" });
       return;
     }
-    if (existing.authorId !== req.user!.userId) {
+    if (existing.authorId !== req.user!.userId && !(await isAdministrator(req.user!.userId))) {
       res.status(403).json({ error: "You can only resolve your own posts" });
       return;
     }

@@ -213,7 +213,7 @@ export function EventFormPage() {
   let blocked = "";
   if (!canOrganizeEvents(user?.role)) {
     blocked = "Only event organizers can manage events.";
-  } else if (event && event.organizerId !== user?.id) {
+  } else if (event && event.organizerId !== user?.id && user?.role !== "ADMINISTRATOR") {
     blocked = "Only the event's organizer can edit it.";
   } else if (event?.status === "CANCELLED") {
     blocked = "This event has been cancelled and can no longer be edited.";

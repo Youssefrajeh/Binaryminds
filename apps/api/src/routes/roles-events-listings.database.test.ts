@@ -340,7 +340,12 @@ describe("role assignment and events persisted in MongoDB", () => {
     const created = await request(app).post("/api/events").set("Authorization", organizerToken).send(futureEvent());
     const id = created.body.id;
     expect(created.status).toBe(201);
-    expect((await request(app).put(`/api/events/${id}`).set("Authorization", adminToken).send(futureEvent())).status).toBe(403);
+    // Other organizers are still blocked; administrators may edit any event without taking ownership.
+    expect((await request(app).put(`/api/events/${id}`).set("Authorization", token("student", "ORGANIZER")).send(futureEvent())).status).toBe(403);
+    const adminEdit = await request(app).put(`/api/events/${id}`).set("Authorization", adminToken).send({ ...futureEvent(), title: "Admin edit" });
+    expect(adminEdit.status).toBe(200);
+    expect(await prisma.event.findUniqueOrThrow({ where: { id } })).toMatchObject({ title: "Admin edit", organizerId: "other" });
+    expect((await request(app).get("/api/events/mine").set("Authorization", adminToken)).body.map((e: { id: string }) => e.id)).toContain(id);
     expect((await request(app).put(`/api/events/${id}`).set("Authorization", organizerToken).send({ ...futureEvent(), title: "Updated event" })).status).toBe(200);
     expect((await prisma.event.findUniqueOrThrow({ where: { id } })).title).toBe("Updated event");
     expect((await request(app).patch(`/api/events/${id}/cancel`).set("Authorization", organizerToken)).status).toBe(200);
@@ -348,6 +353,9 @@ describe("role assignment and events persisted in MongoDB", () => {
     expect((await request(app).get("/api/events").set("Authorization", studentToken)).body).toEqual([]);
     const managed = await request(app).get("/api/events/mine").set("Authorization", organizerToken);
     expect(managed.body[0].status).toBe("CANCELLED");
+    const second = await request(app).post("/api/events").set("Authorization", organizerToken).send(futureEvent());
+    expect((await request(app).patch(`/api/events/${second.body.id}/cancel`).set("Authorization", adminToken)).status).toBe(200);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: second.body.id } })).status).toBe("CANCELLED");
     expect((await request(app).put(`/api/events/${id}`).set("Authorization", organizerToken).send(futureEvent())).status).toBe(409);
   });
   it("searches actual users and exposes no credential fields", async () => {
@@ -473,6 +481,9 @@ describe("marketplace owner changes persisted in MongoDB", () => {
     for (const method of ["put", "patch", "delete"] as const) {
       expect((await request(app)[method](`/api/listings/${id}${method === "patch" ? "/sold" : ""}`).set("Authorization", token("other", "ORGANIZER")).send(input)).status).toBe(403);
     }
+    const adminEdit = await request(app).put(`/api/listings/${id}`).set("Authorization", adminToken).send({ ...input, title: "Admin edit" });
+    expect(adminEdit.status).toBe(200);
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ title: "Admin edit", sellerId: "student" });
     const edited = await request(app).put(`/api/listings/${id}`).set("Authorization", studentToken).send({ ...input, title: "Updated textbook", priceCents: 2000, images: [{ url: image }] });
     expect(edited.status).toBe(200);
     const saved = await prisma.listing.findUniqueOrThrow({ where: { id }, include: { images: true } });

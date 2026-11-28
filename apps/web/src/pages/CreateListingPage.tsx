@@ -77,7 +77,7 @@ export function CreateListingPage() {
     async function loadListing(listingId: string) {
       try {
         const listing = await getListing(listingId);
-        if (listing.seller.id !== user?.id) {
+        if (listing.seller.id !== user?.id && user?.role !== "ADMINISTRATOR") {
           setLoadError("You can only edit your own listings.");
           return;
         }
@@ -96,7 +96,7 @@ export function CreateListingPage() {
     }
 
     loadListing(id);
-  }, [id, user?.id]);
+  }, [id, user?.id, user?.role]);
 
   function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);

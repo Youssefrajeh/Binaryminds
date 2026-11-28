@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { requireRoles } from "../middleware/roles.middleware.js";
+import { requireRoles, isAdministrator } from "../middleware/roles.middleware.js";
 import { photoSchema } from "../lib/photos.js";
 import { thumbnailToStore } from "../lib/thumbnails.js";
 import { eventThumbnails } from "../lib/photoThumbnails.js";
@@ -186,7 +186,8 @@ eventsRouter.get("/mine", organizerOnly, async (req, res) => {
   try {
     const { page, limit } = parsed.data;
     const rows = await prisma.event.findMany({
-      where: { organizerId: req.user!.userId },
+      // Administrators manage every organizer's events.
+      where: req.user!.role === "ADMINISTRATOR" ? {} : { organizerId: req.user!.userId },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       select: eventCardSelect,
       skip: (page - 1) * limit,
@@ -208,7 +209,8 @@ eventsRouter.get("/:id", async (req, res) => {
     });
     if (
       !event ||
-      (event.status !== "PUBLISHED" && event.organizerId !== req.user!.userId)
+      (event.status !== "PUBLISHED" && event.organizerId !== req.user!.userId &&
+        !(await isAdministrator(req.user!.userId)))
     ) {
       res.status(404).json({ error: "Event not found" });
       return;
@@ -266,7 +268,7 @@ eventsRouter.put("/:id", organizerOnly, async (req, res) => {
       res.status(404).json({ error: "Event not found" });
       return;
     }
-    if (existing.organizerId !== req.user!.userId) {
+    if (existing.organizerId !== req.user!.userId && req.user!.role !== "ADMINISTRATOR") {
       res.status(403).json({ error: "Only the event's organizer can edit it" });
       return;
     }
@@ -278,7 +280,7 @@ eventsRouter.put("/:id", organizerOnly, async (req, res) => {
     const changed = await prisma.event.updateMany({
       where: {
         id: existing.id,
-        organizerId: req.user!.userId,
+        organizerId: existing.organizerId,
         status: { not: "CANCELLED" },
       },
       data: {
@@ -313,7 +315,7 @@ eventsRouter.patch("/:id/cancel", organizerOnly, async (req, res) => {
       res.status(404).json({ error: "Event not found" });
       return;
     }
-    if (existing.organizerId !== req.user!.userId) {
+    if (existing.organizerId !== req.user!.userId && req.user!.role !== "ADMINISTRATOR") {
       res
         .status(403)
         .json({ error: "Only the event's organizer can cancel it" });

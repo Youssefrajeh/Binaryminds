@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { isAdministrator } from "../middleware/roles.middleware.js";
 import { Prisma } from "@prisma/client";
 import { thumbnailToStore } from "../lib/thumbnails.js";
 import { listingImageThumbnails } from "../lib/photoThumbnails.js";
@@ -231,14 +232,14 @@ listingsRouter.put("/:id", async (req, res) => {
   try {
     const existing = await prisma.listing.findUnique({ where: { id: req.params.id } });
     if (!existing || existing.status === "REMOVED") { res.status(404).json({ error: "Listing not found" }); return; }
-    if (existing.sellerId !== req.user!.userId) { res.status(403).json({ error: "You can only edit your own listings" }); return; }
+    if (existing.sellerId !== req.user!.userId && !(await isAdministrator(req.user!.userId))) { res.status(403).json({ error: "You can only edit your own listings" }); return; }
     const { images, ...data } = parsed.data;
     if (!(await prisma.category.findUnique({ where: { id: data.categoryId } }))) {
       res.status(400).json({ error: "Category not found" }); return;
     }
     // Nested updates atomically replace photos without exposing partial edits.
     const updated = await prisma.listing.update({
-      where: { id: existing.id, sellerId: req.user!.userId, status: { not: "REMOVED" } },
+      where: { id: existing.id, sellerId: existing.sellerId, status: { not: "REMOVED" } },
       data: { ...data, images: { deleteMany: {}, create: await withThumbnails(images, await savedThumbnails(existing.id)) } },
       include: listingInclude,
     });
@@ -256,8 +257,8 @@ listingsRouter.patch("/:id/sold", async (req, res) => {
   try {
     const existing = await prisma.listing.findUnique({ where: { id: req.params.id } });
     if (!existing || existing.status === "REMOVED") { res.status(404).json({ error: "Listing not found" }); return; }
-    if (existing.sellerId !== req.user!.userId) { res.status(403).json({ error: "You can only manage your own listings" }); return; }
-    res.json(await prisma.listing.update({ where: { id: existing.id, sellerId: req.user!.userId, status: { not: "REMOVED" } }, data: { status: "SOLD" }, include: listingInclude }));
+    if (existing.sellerId !== req.user!.userId && !(await isAdministrator(req.user!.userId))) { res.status(403).json({ error: "You can only manage your own listings" }); return; }
+    res.json(await prisma.listing.update({ where: { id: existing.id, sellerId: existing.sellerId, status: { not: "REMOVED" } }, data: { status: "SOLD" }, include: listingInclude }));
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
       res.status(404).json({ error: "Listing not found" }); return;
@@ -271,7 +272,7 @@ listingsRouter.delete("/:id", async (req, res) => {
   try {
     const existing = await prisma.listing.findUnique({ where: { id: req.params.id } });
     if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
-    if (existing.sellerId !== req.user!.userId) { res.status(403).json({ error: "You can only delete your own listings" }); return; }
+    if (existing.sellerId !== req.user!.userId && !(await isAdministrator(req.user!.userId))) { res.status(403).json({ error: "You can only delete your own listings" }); return; }
     // Keep the record referenced by existing buyer/seller conversations.
     await prisma.listing.update({ where: { id: existing.id }, data: { status: "REMOVED", archivedAt: new Date() } });
     res.status(204).end();

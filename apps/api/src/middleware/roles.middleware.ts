@@ -3,6 +3,12 @@ import type { Role } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { SUSPENDED_RESPONSE } from "./auth.middleware.js";
 
+/** Administrators may manage any user's content. Checked from the DB, never the JWT. */
+export async function isAdministrator(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true } });
+  return user?.role === "ADMINISTRATOR" && user.status === "ACTIVE";
+}
+
 /** JWTs can outlive role changes. Always authorize privileged actions from the DB. */
 export function requireRoles(...roles: Role[]) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
