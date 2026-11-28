@@ -1,9 +1,42 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Logo } from "./Logo";
 import { useAuth } from "../context/AuthContext";
+import {
+  CollegeIcon,
+  CourseFilesIcon,
+  EditIcon,
+  EventsIcon,
+  HomeIcon,
+  InfoIcon,
+  LogInIcon,
+  LostFoundIcon,
+  MarketplaceIcon,
+  MessagesIcon,
+  ProfileIcon,
+  SignUpIcon,
+  StudentsIcon,
+  StudyGroupsIcon,
+  TermsIcon,
+  type SectionIcon,
+} from "./SectionIcons";
 
 const heading = "text-xs font-semibold tracking-wide text-muted uppercase";
-const linkClass = "text-sm text-ink-soft transition hover:text-ink";
+const linkClass =
+  "group -mx-1.5 inline-flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm text-ink-soft transition-colors duration-200 hover:text-ink focus-visible:text-ink";
+const label =
+  "relative transition-transform duration-200 motion-safe:group-hover:translate-x-1 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-300 group-hover:after:scale-x-100 group-focus-visible:after:scale-x-100";
+
+function FooterLink({ to, icon: Icon, children }: { to: string; icon: SectionIcon; children: ReactNode }) {
+  return (
+    <li>
+      <Link to={to} className={linkClass}>
+        <Icon />
+        <span className={label}>{children}</span>
+      </Link>
+    </li>
+  );
+}
 
 export function Footer() {
   const { isAuthenticated } = useAuth();
@@ -12,7 +45,7 @@ export function Footer() {
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto max-w-6xl px-6 py-12">
         <div className="grid gap-10 sm:grid-cols-3 md:grid-cols-12 md:gap-8">
-          <div className="sm:col-span-3 md:col-span-6">
+          <div className="sm:col-span-3 md:col-span-5">
             <Logo size="sm" />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
               A student-built platform for the Fanshawe College community.
@@ -20,32 +53,32 @@ export function Footer() {
             </p>
           </div>
 
-          <nav aria-label="Explore" className="md:col-span-2">
+          <nav aria-label="Explore" className="md:col-span-3">
             <p className={heading}>Explore</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link to="/" className={linkClass}>Home</Link></li>
-              <li><Link to="/marketplace" className={linkClass}>Marketplace</Link></li>
-              <li><Link to="/lost-found" className={linkClass}>Lost &amp; Found</Link></li>
-              <li><Link to="/events" className={linkClass}>Events</Link></li>
-              <li><Link to="/study-groups" className={linkClass}>Study groups</Link></li>
-              <li><Link to="/files" className={linkClass}>Course files</Link></li>
-              <li><Link to="/members" className={linkClass}>Find students</Link></li>
-              <li><Link to="/messages" className={linkClass}>Messages</Link></li>
+            <ul className="mt-3 space-y-1.5">
+              <FooterLink to="/" icon={HomeIcon}>Home</FooterLink>
+              <FooterLink to="/marketplace" icon={MarketplaceIcon}>Marketplace</FooterLink>
+              <FooterLink to="/lost-found" icon={LostFoundIcon}>Lost &amp; Found</FooterLink>
+              <FooterLink to="/events" icon={EventsIcon}>Events</FooterLink>
+              <FooterLink to="/study-groups" icon={StudyGroupsIcon}>Study groups</FooterLink>
+              <FooterLink to="/files" icon={CourseFilesIcon}>Course files</FooterLink>
+              <FooterLink to="/members" icon={StudentsIcon}>Find students</FooterLink>
+              <FooterLink to="/messages" icon={MessagesIcon}>Messages</FooterLink>
             </ul>
           </nav>
 
           <nav aria-label="Account" className="md:col-span-2">
             <p className={heading}>Account</p>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3 space-y-1">
               {isAuthenticated ? (
                 <>
-                  <li><Link to="/profile" className={linkClass}>Your profile</Link></li>
-                  <li><Link to="/profile/edit" className={linkClass}>Edit profile</Link></li>
+                  <FooterLink to="/profile" icon={ProfileIcon}>Your profile</FooterLink>
+                  <FooterLink to="/profile/edit" icon={EditIcon}>Edit profile</FooterLink>
                 </>
               ) : (
                 <>
-                  <li><Link to="/register" className={linkClass}>Sign up</Link></li>
-                  <li><Link to="/login" className={linkClass}>Log in</Link></li>
+                  <FooterLink to="/register" icon={SignUpIcon}>Sign up</FooterLink>
+                  <FooterLink to="/login" icon={LogInIcon}>Log in</FooterLink>
                 </>
               )}
             </ul>
@@ -53,20 +86,23 @@ export function Footer() {
 
           <nav aria-label="About" className="md:col-span-2">
             <p className={heading}>About</p>
-            <ul className="mt-3 space-y-2">
-              <li><Link to="/about" className={linkClass}>About campus-hub</Link></li>
-              <li><Link to="/terms" className={linkClass}>Terms &amp; Conditions</Link></li>
+            <ul className="mt-3 space-y-1">
+              <FooterLink to="/about" icon={InfoIcon}>About campus-hub</FooterLink>
+              <FooterLink to="/terms" icon={TermsIcon}>Terms &amp; Conditions</FooterLink>
               <li>
                 <a
                   href="https://www.fanshawec.ca"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${linkClass} inline-flex items-center gap-1`}
+                  className={linkClass}
                 >
-                  Fanshawe College
-                  <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M7 17L17 7M8 7h9v9" />
-                  </svg>
+                  <CollegeIcon />
+                  <span className={`${label} inline-flex items-center gap-1`}>
+                    Fanshawe College
+                    <svg viewBox="0 0 24 24" className="h-3 w-3 transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M7 17L17 7M8 7h9v9" />
+                    </svg>
+                  </span>
                   <span className="sr-only">(opens in a new tab)</span>
                 </a>
               </li>

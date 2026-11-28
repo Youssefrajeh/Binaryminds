@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { EventsIcon, LostFoundIcon, MarketplaceIcon, type SectionIcon } from "./SectionIcons";
 
 interface Feature {
   title: string;
   description: string;
   detail: string;
-  icon: ReactNode;
+  icon: SectionIcon;
 }
 
 const features: Feature[] = [
@@ -12,34 +12,19 @@ const features: Feature[] = [
     title: "Marketplace",
     description: "Sell textbooks and dorm gear to students in your program.",
     detail: "Post a listing in 30 seconds. No shipping — meet on campus.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <path d="M6 7h12l1 13H5L6 7Z" />
-        <path d="M9 7a3 3 0 0 1 6 0" />
-      </svg>
-    ),
+    icon: MarketplaceIcon,
   },
   {
     title: "Lost & Found",
     description: "Post what you lost or found with a photo and location.",
     detail: "Close the listing once it's reunited with its owner.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <circle cx="11" cy="11" r="6" />
-        <path d="m20 20-4.2-4.2" />
-      </svg>
-    ),
+    icon: LostFoundIcon,
   },
   {
     title: "Campus Events",
     description: "See what clubs and programs are running this week.",
     detail: "RSVP so organizers know who's coming.",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <rect x="4" y="5" width="16" height="15" rx="2" />
-        <path d="M4 10h16M9 3v4M15 3v4" />
-      </svg>
-    ),
+    icon: EventsIcon,
   },
 ];
 
@@ -64,12 +49,10 @@ export function Sections() {
           {features.map((feature) => (
             <div
               key={feature.title}
-              className="group flex flex-col bg-surface p-8 transition-colors hover:bg-canvas"
+              className="group flex flex-col bg-surface p-8 transition-colors duration-300 hover:bg-canvas"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-soft text-brand transition-transform group-hover:scale-105">
-                {feature.icon}
-              </span>
-              <h3 className="mt-5 text-base font-semibold text-ink">
+              <feature.icon size="md" />
+              <h3 className="mt-6 text-base font-semibold text-ink transition-colors group-hover:text-brand">
                 {feature.title}
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-soft">
