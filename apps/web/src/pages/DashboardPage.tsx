@@ -78,11 +78,11 @@ function Panel({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="dash-panel flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm">
+    <section aria-labelledby={headingId} className="dash-panel flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
       <div className="flex items-center gap-3">
         <Icon size="sm" />
-        <h2 id={headingId} className="flex-1 text-base font-semibold text-ink">{title}</h2>
-        <Link to={to} className="link text-sm">{linkLabel}<span className="sr-only"> ({title})</span></Link>
+        <h2 id={headingId} className="min-w-0 flex-1 text-base font-semibold text-ink">{title}</h2>
+        <Link to={to} className="link shrink-0 text-sm">{linkLabel}<span className="sr-only"> ({title})</span></Link>
       </div>
       <div className="mt-4 flex-1">
         {state.status === "loading" && (
@@ -165,26 +165,27 @@ export function DashboardPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Nav />
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-12">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-12">
         <div className="fade-up flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex items-center gap-4">
-            <Avatar name={name} src={user?.profile?.avatarUrl} className="h-14 w-14 text-lg" />
-            <div>
+          <div className="flex min-w-0 items-center gap-4">
+            <Avatar name={name} src={user?.profile?.avatarUrl} className="h-12 w-12 shrink-0 text-base sm:h-14 sm:w-14 sm:text-lg" />
+            <div className="min-w-0">
               <p className="text-sm font-medium text-muted">{greeting()},</p>
-              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{firstName}</h1>
+              <h1 className="truncate text-2xl font-bold tracking-tight text-ink sm:text-3xl">{firstName}</h1>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/marketplace/new" className="btn-primary">Sell an item</Link>
-            <Link to="/lost-found/new" className="btn-secondary">Report lost or found</Link>
-            <Link to="/study-groups" className="btn-secondary">Find a study group</Link>
+          {/* Phones: full-width primary action with the other two side by side underneath */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Link to="/marketplace/new" className="btn-primary col-span-2">Sell an item</Link>
+            <Link to="/lost-found/new" className="btn-secondary px-3 text-center">Report lost or found</Link>
+            <Link to="/study-groups" className="btn-secondary px-3 text-center">Find a study group</Link>
           </div>
         </div>
 
-        <ul className="fade-up mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="At a glance">
+        <ul className="fade-up mt-6 grid grid-cols-2 gap-3 sm:mt-8 lg:grid-cols-4" aria-label="At a glance">
           {stats.map((stat) => (
             <li key={stat.label}>
-              <Link to={stat.to} className="dash-stat block rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm">
+              <Link to={stat.to} className="dash-stat flex h-full flex-col rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-sm sm:px-5 sm:py-4">
                 <span className="block text-2xl font-bold text-ink tabular-nums">{stat.value ?? "–"}</span>
                 <span className="mt-0.5 block text-xs font-medium text-muted">{stat.label}</span>
               </Link>
@@ -192,7 +193,8 @@ export function DashboardPage() {
           ))}
         </ul>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
+        {/* grid-cols-1 (minmax(0,1fr)) stops long names from widening panels past the screen */}
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:gap-5 md:grid-cols-2">
           <Panel icon={MessagesIcon} title="Recent messages" to="/messages" linkLabel="Open inbox" state={dms} empty="No conversations yet. Message a seller or classmate to get started.">
             {dms.status === "ready" && dms.data.map((c) => (
               <Row
@@ -249,7 +251,7 @@ export function DashboardPage() {
             ))}
           </Panel>
 
-          <div className="md:col-span-2">
+          <div className="grid min-w-0 md:col-span-2">
             <Panel icon={LostFoundIcon} title="Your lost & found posts" to="/lost-found?mine=true" linkLabel="Manage" state={lostFound} empty={<>You haven't reported anything. <Link to="/lost-found/new" className="link">Report a lost or found item</Link></>}>
               {lostFound.status === "ready" && lostFound.data.map((post) => (
                 <Row

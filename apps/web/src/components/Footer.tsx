@@ -44,8 +44,8 @@ export function Footer() {
   return (
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto max-w-6xl px-6 py-12">
-        <div className="grid gap-10 sm:grid-cols-3 md:grid-cols-12 md:gap-8">
-          <div className="sm:col-span-3 md:col-span-5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-12 md:gap-8">
+          <div className="col-span-2 sm:col-span-3 md:col-span-5">
             <Logo size="sm" />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
               A student-built platform for the Fanshawe College community.
@@ -53,9 +53,9 @@ export function Footer() {
             </p>
           </div>
 
-          <nav aria-label="Explore" className="md:col-span-3">
+          <nav aria-label="Explore" className="col-span-2 sm:col-span-1 md:col-span-3">
             <p className={heading}>Explore</p>
-            <ul className="mt-3 space-y-1.5">
+            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:block sm:space-y-1.5">
               <FooterLink to="/" icon={HomeIcon}>Home</FooterLink>
               <FooterLink to="/marketplace" icon={MarketplaceIcon}>Marketplace</FooterLink>
               <FooterLink to="/lost-found" icon={LostFoundIcon}>Lost &amp; Found</FooterLink>
