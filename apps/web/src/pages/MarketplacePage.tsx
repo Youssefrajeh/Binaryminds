@@ -149,24 +149,33 @@ export function MarketplacePage() {
     <div className="min-h-screen bg-canvas">
       <Nav />
 
-      <main id="main" className="mx-auto w-full max-w-6xl px-4 py-10 sm:py-14">
-        <div className="mb-8 flex flex-col gap-6">
-          <div>
-            <h1 className="text-4xl font-bold">Marketplace</h1>
-            <p className="mt-2 text-lg text-muted">
-              Buy and sell items with other Fanshawe students.
-            </p>
+      <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-10 lg:py-14">
+        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:gap-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold sm:text-3xl lg:text-4xl">Marketplace</h1>
+              <p className="mt-1 text-sm text-muted sm:mt-2 sm:text-lg">
+                Buy and sell items with other Fanshawe students.
+              </p>
+            </div>
+            <Link
+              to="/marketplace/new"
+              className="btn-primary shrink-0 whitespace-nowrap px-4 sm:px-6"
+            >
+              + Post<span className="sr-only sm:not-sr-only">&nbsp;a Listing</span>
+            </Link>
           </div>
 
           <label className="flex w-fit items-center gap-2 text-sm font-medium text-ink"><input type="checkbox" className="h-4 w-4 accent-brand" checked={mine} onChange={(e) => { setMine(e.target.checked); setPage(1); }} />My listings</label>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_7rem_7rem]">
+          {/* Phones: search on its own row, then pairs. Tablets: search, then the four filters in one row */}
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_7rem_7rem]">
             <input
               type="text"
               aria-label="Search listings"
               value={search}
               onChange={onFilter(setSearch)}
               placeholder="Search listings..."
-              className="field-input min-w-0"
+              className="field-input col-span-2 min-w-0 md:col-span-4 lg:col-span-1"
             />
 
             <select
@@ -222,19 +231,12 @@ export function MarketplacePage() {
               className="field-input min-w-0"
             />
           </div>
-
-          <Link
-            to="/marketplace/new"
-            className="btn-primary w-fit whitespace-nowrap px-6"
-          >
-            + Post a Listing
-          </Link>
         </div>
 
         {error && <div className="alert-error mt-8">{error}</div>}
 
         {loading && (listings.length === 0
-          ? <ListingGridSkeleton />
+          ? <ListingGridSkeleton compact />
           : <p role="status" className="mt-8 text-sm text-ink-soft">Updating listings...</p>)}
 
         {!loading && !error && listings.length === 0 && (
@@ -247,24 +249,30 @@ export function MarketplacePage() {
         )}
 
         {!error && listings.length > 0 && (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          // Two columns on phones, three on tablets, four from iPad landscape up
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
             {listings.map((listing) => (
               <Link
                 key={listing.id}
                 to={`/marketplace/${listing.id}`}
-                className="block overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:rounded-2xl"
               >
-                {listing.images.length > 0 && (
+                {listing.images.length > 0 ? (
                   <img
                     src={listing.images[0].url}
                     alt={listing.title}
-                    className={`aspect-[4/3] w-full object-contain p-8 ${listing.status === "SOLD" ? "opacity-60" : ""}`}
+                    className={`aspect-[4/3] w-full object-contain p-2 sm:p-4 ${listing.status === "SOLD" ? "opacity-60" : ""}`}
                   />
+                ) : (
+                  // Keeps rows lined up when a listing has no photo
+                  <div aria-hidden="true" className="flex aspect-[4/3] w-full items-center justify-center bg-brand-soft text-2xl font-semibold text-brand sm:text-3xl">
+                    {listing.title.slice(0, 2).toUpperCase()}
+                  </div>
                 )}
 
-                <div className="p-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                <div className="flex flex-1 flex-col p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted sm:text-xs">
                       {listing.category.name}
                     </p>
                     {listing.status === "SOLD" && <StatusBadge tone="danger">Sold</StatusBadge>}
@@ -273,20 +281,20 @@ export function MarketplacePage() {
                     )}
                   </div>
 
-                  <h2 className="mt-1 text-lg font-semibold text-ink">
+                  <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-ink sm:text-base">
                     {listing.title}
                   </h2>
 
-                  <p className="mt-2 text-sm text-ink-soft line-clamp-2">
+                  <p className="mt-2 hidden text-sm text-ink-soft line-clamp-2 lg:block">
                     {listing.description}
                   </p>
 
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-lg font-semibold text-ink">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2 sm:pt-4">
+                    <span className="text-base font-semibold text-ink sm:text-lg">
                       ${(listing.priceCents / 100).toFixed(2)}
                     </span>
 
-                    <span className="rounded-full bg-canvas px-3 py-1 text-xs text-ink-soft">
+                    <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] text-ink-soft sm:px-3 sm:py-1 sm:text-xs">
                       {listing.condition.replace("_", " ")}
                     </span>
                   </div>

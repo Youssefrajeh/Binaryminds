@@ -2,15 +2,17 @@
 // screen readers; the status text is what assistive technology announces.
 const block = "rounded bg-line/80 motion-safe:animate-pulse";
 
-export function ListingGridSkeleton({ count = 6, label = "Loading listings..." }: { count?: number; label?: string }) {
+/** `compact` matches the Marketplace grid: two columns on phones, three on tablets, four from lg */
+export function ListingGridSkeleton({ count = 6, label = "Loading listings...", compact = false }: { count?: number; label?: string; compact?: boolean }) {
+  const grid = compact ? "grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5" : "grid gap-6 sm:grid-cols-2 lg:grid-cols-3";
   return (
     <div role="status" className="mt-8">
       <span className="sr-only">{label}</span>
-      <div aria-hidden="true" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div aria-hidden="true" className={grid}>
         {Array.from({ length: count }, (_, index) => (
           <div key={index} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
             <div className="aspect-[4/3] w-full bg-line/60 motion-safe:animate-pulse" />
-            <div className="space-y-3 p-5">
+            <div className={`space-y-3 ${compact ? "p-3 sm:p-4" : "p-5"}`}>
               <div className={`${block} h-4 w-3/4`} />
               <div className={`${block} h-5 w-1/3`} />
               <div className={`${block} h-3 w-1/2`} />
